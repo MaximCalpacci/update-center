@@ -1,0 +1,470 @@
+import { api, h, button, toast, relativeTime, dateTime, shortPath, copyText, clockFormat, setClockFormat, SOURCE_LABELS } from './lib.js';
+import { icon } from './icons.js';
+import { jobs, enqueue, initConsole, toggleConsole } from './jobs.js';
+import { confirmDialog, openPalette } from './dialogs.js';
+import { initDrawer, openDrawer, closeDrawer, drawerKey, actionLabel } from './drawer.js';
+
+const $ = id => document.getElementById(id);
+
+const state = {
+  results: [],
+  loading: true,
+  view: 'all',
+  filter: localStorage.getItem('uc.filter') ?? 'all',
+  layout: localStorage.getItem('uc.layout') ?? 'table',
+  search: '',
+  history: null,
+  checkedAt: null,
+};
+
+const allPackages = () => state.results.flatMap(r => r.packages);
+const findPackage = (source, id) => state.results.find(r => r.source === source)?.packages
+  .find(p => p.id.toLowerCase() === id.toLowerCase() || p.name.toLowerCase() === id.toLowerCase());
+
+async function loadPackages(refresh) {
+  state.loading = true;
+  $('refresh').classList.add('busy');
+  $('refresh').disabled = true;
+  render();
+  try {
+    state.results = await api(`/api/packages${refresh ? '?refresh=true' : ''}`);
+    state.checkedAt = oldestCheck();
+    if (refresh) toast('Package list refreshed', 'success');
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    state.loading = false;
+    $('refresh').classList.remove('busy');
+    $('refresh').disabled = false;
+    render();
+    updateBadge();
+  }
+}
+
+function oldestCheck() {
+  const times = state.results.map(r => r.checkedAt).filter(t => t && !t.startsWith('0001'));
+  return times.length ? times.sort()[0] : null;
+}
+
+async function loadHistory(force) {
+  if (!state.history || force) state.history = await api('/api/history').catch(() => []);
+  return state.history;
+}
+
+function setView(view) {
+  state.view = view;
+  if (location.hash !== `#/${view}`) history.replaceState(null, '', `#/${view}`);
+  if (view === 'history') loadHistory(true).then(render);
+  render();
+}
+
+function render() {
+  renderSidebar();
+  renderStats();
+  renderToolbar();
+  renderContent();
+}
+
+function renderSidebar() {
+  const nav = $('sourceNav');
+  const total = allPackages().length;
+  const updates = allPackages().filter(p => p.updateAvailable).length;
+  const item = (view, iconName, label, count, badge, error) => h('button', {
+    type: 'button',
+    class: `nav-item ${state.view === view ? 'active' : ''}`,
+    'aria-current': state.view === view ? 'page' : null,
+    onClick: () => setView(view),
+  },
+  icon(iconName),
+  h('span', { class: 'nav-label', text: label }),
+  error ? h('span', { class: 'nav-error', title: error }, icon('alert')) : null,
+  badge ? h('span', { class: 'nav-badge', text: badge, title: `${badge} update${badge === 1 ? '' : 's'}` }) : null,
+  count !== null ? h('span', { class: 'nav-count', text: count }) : null);
+
+  nav.replaceChildren(
+    item('all', 'layers', 'All packages', state.loading && !total ? '…' : total, updates),
+    h('div', { class: 'nav-heading', text: 'Sources' }),
+    ...state.results.map(r => item(r.source, r.source, SOURCE_LABELS[r.source] ?? r.source, r.packages.length,
+      r.packages.filter(p => p.updateAvailable).length, r.error)),
+    h('div', { class: 'nav-heading', text: 'Activity' }),
+    item('history', 'history', 'History', null, 0));
+}
+
+function renderStats() {
+  const packages = allPackages();
+  const updates = packages.filter(p => p.updateAvailable && !p.pinned).length;
+  const pinned = packages.filter(p => p.pinned).length;
+  const errors = state.results.filter(r => r.error);
+  const card = (label, value, sub, iconName, tone = '') => h('div', { class: `stat ${tone}` },
+    h('div', { class: 'stat-top' }, h('span', { class: 'stat-label', text: label }), icon(iconName)),
+    h('div', { class: 'stat-value', text: value }),
+    h('div', { class: 'stat-sub', text: sub }));
+
+  $('stats').replaceChildren(
+    card('Installed', state.loading && !packages.length ? '—' : packages.length, `${state.results.length - errors.length} of ${state.results.length || 5} sources OK`, 'box', errors.length ? 'warn' : ''),
+    card('Updates waiting', state.loading && !packages.length ? '—' : updates, updates ? 'Click Update all to install them' : 'Everything is current', 'update', updates ? 'accent' : 'ok'),
+    card('Pinned', pinned, pinned ? 'winget skips these in Update all' : 'No winget pins', 'pin'),
+    card('Last checked', relativeTime(state.checkedAt), state.checkedAt ? dateTime(state.checkedAt) : 'Not checked yet', 'clock'));
+}
+
+function renderToolbar() {
+  const isHistory = state.view === 'history';
+  $('listTools').hidden = isHistory;
+  $('updateAll').disabled = jobs.running || visibleResults().every(r => !r.packages.some(p => p.updateAvailable));
+  $('pageTitle').textContent = isHistory ? 'History' : state.view === 'all' ? 'All packages' : SOURCE_LABELS[state.view] ?? state.view;
+  $('pageSubtitle').textContent = isHistory
+    ? 'Updates, deletes and pins made from Update Center'
+    : 'Installed versions, available updates and where each package lives';
+  for (const b of document.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed', String(b.dataset.filter === state.filter));
+  for (const b of document.querySelectorAll('[data-layout]')) b.setAttribute('aria-pressed', String(b.dataset.layout === state.layout));
+  for (const b of document.querySelectorAll('[data-clock]')) b.setAttribute('aria-pressed', String(b.dataset.clock === clockFormat()));
+}
+
+function visibleResults() {
+  return state.results.filter(r => state.view === 'all' || state.view === 'history' || r.source === state.view);
+}
+
+function matches(p) {
+  const term = state.search;
+  if (state.filter === 'updates' && !p.updateAvailable) return false;
+  if (state.filter === 'pinned' && !p.pinned) return false;
+  return !term || p.name.toLowerCase().includes(term) || p.id.toLowerCase().includes(term) || p.location?.toLowerCase().includes(term);
+}
+
+function renderContent() {
+  const content = $('content');
+  const errors = $('errors');
+  errors.replaceChildren(...visibleResults().filter(r => r.error && r.error !== 'not loaded').map(r =>
+    h('div', { class: 'callout danger' }, icon('alert'), h('span', {}, h('strong', { text: `${r.source}: ` }), r.error))));
+
+  if (state.view === 'history') {
+    content.replaceChildren(renderHistory());
+    return;
+  }
+  if (state.loading && !allPackages().length) {
+    content.replaceChildren(h('div', { class: 'loading-block' },
+      ...Array.from({ length: 8 }, () => h('div', { class: 'skeleton row' }))));
+    return;
+  }
+
+  const groups = visibleResults().map(r => ({ ...r, visible: r.packages.filter(matches) })).filter(g => g.visible.length);
+  if (!groups.length) {
+    content.replaceChildren(h('div', { class: 'empty' },
+      icon(state.filter === 'updates' ? 'check' : 'search', 'empty-icon'),
+      h('h3', { text: state.filter === 'updates' && !state.search ? 'Everything is up to date' : 'Nothing found' }),
+      h('p', { class: 'muted', text: state.search ? `No package matches "${state.search}".` : 'Try another filter or source.' })));
+    return;
+  }
+  content.replaceChildren(state.layout === 'cards' ? renderCards(groups) : renderTable(groups));
+}
+
+function updateButton(p) {
+  return button('Update', { iconName: 'update', kind: 'btn-primary', small: true, disabled: jobs.running, onClick: e => { e.stopPropagation(); updateOne(p); } });
+}
+
+function deleteButton(p) {
+  return button('', { iconName: 'trash', kind: 'btn-ghost danger-hover', small: true, title: `Delete ${p.name}`, disabled: jobs.running, onClick: e => { e.stopPropagation(); uninstall(p); } });
+}
+
+function renderTable(groups) {
+  const showSource = state.view === 'all';
+  const table = h('table', { class: 'grid' },
+    h('thead', {}, h('tr', {},
+      h('th', { text: 'Package' }), h('th', { text: 'Installed' }), h('th', { text: 'Latest' }),
+      h('th', { class: 'col-location', text: 'Location' }), h('th', { class: 'col-actions' }, h('span', { class: 'sr-only', text: 'Actions' })))));
+  const body = h('tbody');
+  for (const group of groups) {
+    const updates = group.packages.filter(p => p.updateAvailable);
+    if (showSource) {
+      body.append(h('tr', { class: 'group-row' }, h('td', { colspan: 5 },
+        h('div', { class: 'group-head' },
+          h('span', { class: `source-chip src-${group.source}` }, icon(group.source), SOURCE_LABELS[group.source] ?? group.source),
+          h('span', { class: 'muted small', text: `${group.packages.length} installed · ${updates.length} update${updates.length === 1 ? '' : 's'}` }),
+          updates.length ? button(`Update all ${updates.length}`, { small: true, kind: 'btn-ghost push', disabled: jobs.running, onClick: () => updateAll(group.source) }) : null))));
+    }
+    for (const p of group.visible) {
+      const selected = drawerKey() === `${p.source}/${p.id}`;
+      body.append(h('tr', {
+        class: `pkg-row ${selected ? 'selected' : ''} ${p.updateAvailable ? 'has-update' : ''}`,
+        tabindex: '0',
+        'aria-label': `${p.name}, installed ${p.installed}${p.updateAvailable ? `, update to ${p.latest}` : ''}`,
+        onClick: () => openDetails(p),
+        onKeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetails(p); } },
+      },
+      h('td', {}, h('div', { class: 'pkg-name' },
+        h('span', { class: 'name', text: p.name }),
+        p.pinned ? h('span', { class: 'pill pin xs', title: 'Pinned in winget' }, icon('pin'), 'pinned') : null),
+        p.id !== p.name ? h('div', { class: 'pkg-id mono', text: p.id }) : null),
+      h('td', { class: 'mono version', text: p.installed }),
+      h('td', { class: 'mono version' }, p.updateAvailable ? h('span', { class: 'newer' }, icon('update'), p.latest) : h('span', { class: 'muted', text: p.latest ?? '' })),
+      h('td', { class: 'col-location' }, p.location
+        ? h('span', { class: 'location mono', title: p.location }, h('span', { text: shortPath(p.location) }),
+          button('', { iconName: 'copy', kind: 'btn-ghost', small: true, title: 'Copy path', onClick: e => { e.stopPropagation(); copyText(p.location); } }))
+        : h('span', { class: 'muted small', text: '—' })),
+      h('td', { class: 'col-actions' }, h('div', { class: 'row-actions' }, p.updateAvailable ? updateButton(p) : null, deleteButton(p)))));
+    }
+  }
+  table.append(body);
+  return h('div', { class: 'table-wrap' }, table);
+}
+
+function renderCards(groups) {
+  return h('div', { class: 'cards' }, groups.flatMap(g => g.visible).map(p => h('article', {
+    class: `card ${p.updateAvailable ? 'has-update' : ''}`,
+    tabindex: '0',
+    onClick: () => openDetails(p),
+    onKeydown: e => { if (e.key === 'Enter') openDetails(p); },
+  },
+  h('div', { class: 'card-top' },
+    h('span', { class: `source-chip src-${p.source}` }, icon(p.source), SOURCE_LABELS[p.source] ?? p.source),
+    p.pinned ? h('span', { class: 'pill pin xs' }, icon('pin'), 'pinned') : null),
+  h('h3', { class: 'card-title', text: p.name }),
+  h('div', { class: 'card-versions mono' },
+    h('span', { text: p.installed }),
+    p.updateAvailable ? [icon('arrow', 'muted'), h('span', { class: 'newer', text: p.latest })] : h('span', { class: 'pill ok xs' }, icon('check'), 'current')),
+  h('div', { class: 'card-location mono muted', title: p.location ?? '', text: p.location ? shortPath(p.location) : 'No folder reported' }),
+  h('div', { class: 'card-actions' }, p.updateAvailable ? updateButton(p) : null, deleteButton(p)))));
+}
+
+function renderHistory() {
+  const entries = state.history ?? [];
+  if (!entries.length) {
+    return h('div', { class: 'empty' }, icon('history', 'empty-icon'), h('h3', { text: 'No history yet' }),
+      h('p', { class: 'muted', text: 'Updates, deletes and pins you run here are listed in this view.' }));
+  }
+  return h('ol', { class: 'timeline' }, entries.map(e => h('li', { class: `timeline-item ${e.succeeded ? 'ok' : 'fail'}` },
+    h('span', { class: 'timeline-dot' }, icon(e.succeeded ? 'check' : 'x')),
+    h('div', { class: 'timeline-body' },
+      h('div', { class: 'timeline-head' },
+        h('span', { class: `source-chip src-${e.source}` }, icon(e.source), SOURCE_LABELS[e.source] ?? e.source),
+        h('strong', { text: e.title }),
+        e.fromVersion || e.toVersion ? h('span', { class: 'mono muted small', text: [e.fromVersion, e.toVersion].filter(Boolean).join(' → ') }) : null,
+        h('span', { class: `pill xs ${e.succeeded ? 'ok' : 'danger'}`, text: e.succeeded ? actionLabel(e.action) : `Failed (${e.exitCode})` }),
+        h('time', { class: 'muted small push', datetime: e.at, text: dateTime(e.at) })),
+      e.log?.length ? h('details', { class: 'timeline-log' }, h('summary', { text: 'Output' }), h('pre', { class: 'mono', text: e.log.join('\n') })) : null))));
+}
+
+function openDetails(p) {
+  openDrawer(p);
+  render();
+}
+
+async function inUse(p) {
+  return api(`/api/in-use?source=${encodeURIComponent(p.source)}&id=${encodeURIComponent(p.id)}`).catch(() => ({ running: [] }));
+}
+
+function runningNotice(running, verb) {
+  if (!running?.length) return null;
+  return h('div', { class: 'callout warn' }, icon('activity'), h('div', {},
+    h('strong', { text: `Running now: ${[...new Set(running.map(r => r.name))].join(', ')}` }),
+    h('p', { text: `Close it first, or the ${verb} may fail or close it for you.` })));
+}
+
+async function updateOne(p) {
+  const { running } = await inUse(p);
+  if (running?.length) {
+    const ok = await confirmDialog({
+      title: `Update ${p.name}?`,
+      body: h('div', {}, h('p', {}, h('span', { class: 'mono', text: `${p.installed} → ${p.latest}` })), runningNotice(running, 'update')),
+      confirmText: 'Update anyway',
+    });
+    if (!ok) return;
+  }
+  enqueue('/api/update', { source: p.source, id: p.id }, `Update ${p.name}`);
+}
+
+async function updateAll(source) {
+  const updates = state.results.filter(r => !source || r.source === source).flatMap(r => r.packages.filter(p => p.updateAvailable));
+  if (!updates.length) return;
+  const ok = await confirmDialog({
+    title: `Update ${updates.length} package${updates.length === 1 ? '' : 's'}?`,
+    body: h('ul', { class: 'confirm-list' }, updates.map(p => h('li', {},
+      h('span', { class: `source-chip xs src-${p.source}`, text: p.source }),
+      h('span', { class: 'name', text: p.name }),
+      h('span', { class: 'mono muted small push', text: `${p.installed} → ${p.latest}` }),
+      p.pinned ? h('span', { class: 'pill pin xs', title: 'winget skips pinned packages' }, 'skipped, pinned') : null))),
+    confirmText: 'Update all',
+  });
+  if (ok) enqueue('/api/update-all', { source: source ?? null }, source ? `Update all ${source}` : 'Update all');
+}
+
+async function uninstall(p) {
+  const { running, protectedReason } = await inUse(p);
+  const ok = await confirmDialog({
+    title: `Delete ${p.name}?`,
+    danger: true,
+    body: h('div', {},
+      h('p', {}, 'This runs ', h('code', { text: `${p.source} uninstall` }), ` for ${p.name} ${p.installed}.${p.source === 'winget' ? ' Apps that depend on it may stop working.' : ''}`),
+      p.location ? h('div', { class: 'path-box' }, h('code', { class: 'mono', text: p.location })) : null,
+      runningNotice(running, 'uninstall')),
+    confirmText: 'Delete',
+    requireText: p.source === 'winget' ? p.id : null,
+    blockedReason: protectedReason,
+  });
+  if (!ok) return;
+  enqueue('/api/uninstall', { source: p.source, id: p.id }, `Delete ${p.name}`);
+  closeDrawer();
+}
+
+function pin(p, pinned) {
+  enqueue('/api/pin', { id: p.id, pinned }, `${pinned ? 'Pin' : 'Unpin'} ${p.name}`);
+}
+
+async function openFolder(p) {
+  try { await api('/api/open-folder', { source: p.source, id: p.id }); }
+  catch (e) { toast(e.message, 'error'); }
+}
+
+function paletteItems() {
+  const commands = [
+    { label: 'Check for updates', hint: 'Refresh', icon: 'refresh', run: () => loadPackages(true) },
+    { label: 'Update all', hint: 'Every source', icon: 'update', run: () => updateAll(null) },
+    { label: 'Show all packages', icon: 'layers', run: () => setView('all') },
+    { label: 'Show history', icon: 'history', run: () => setView('history') },
+    { label: 'Only packages with updates', icon: 'update', run: () => setFilter('updates') },
+    { label: 'Toggle console', icon: 'terminal', run: toggleConsole },
+    { label: 'Switch light / dark theme', icon: 'sun', run: toggleTheme },
+    { label: 'Switch 12 / 24-hour clock', icon: 'clock', run: () => setClock(clockFormat() === '12' ? '24' : '12') },
+    ...state.results.map(r => ({ label: `Go to ${SOURCE_LABELS[r.source] ?? r.source}`, hint: `${r.packages.length} packages`, icon: r.source, run: () => setView(r.source) })),
+  ];
+  const packages = allPackages().map(p => ({
+    label: p.name,
+    hint: `${p.source} · ${p.installed}${p.updateAvailable ? ` → ${p.latest}` : ''}`,
+    icon: p.source,
+    run: () => { setView(p.source); openDetails(p); },
+  }));
+  return [...commands, ...packages];
+}
+
+function setFilter(filter) {
+  state.filter = filter;
+  localStorage.setItem('uc.filter', filter);
+  render();
+}
+
+function setClock(format) {
+  setClockFormat(format);
+  render();
+  const key = drawerKey();
+  if (key) {
+    const [source, ...rest] = key.split('/');
+    const p = findPackage(source, rest.join('/'));
+    if (p) openDrawer(p);
+  }
+}
+
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem('uc.theme', next);
+  $('themeToggle').replaceChildren(icon(next === 'light' ? 'moon' : 'sun'), h('span', { text: next === 'light' ? 'Dark theme' : 'Light theme' }));
+  updateBadge();
+}
+
+let lastBadge = -1;
+function updateBadge(count = allPackages().filter(p => p.updateAvailable && !p.pinned).length) {
+  document.title = count ? `(${count}) Update Center` : 'Update Center';
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#22C55E';
+  ctx.beginPath(); ctx.roundRect(4, 4, 56, 56, 14); ctx.fill();
+  ctx.strokeStyle = '#052E16'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(32, 46); ctx.lineTo(32, 18); ctx.moveTo(20, 30); ctx.lineTo(32, 18); ctx.lineTo(44, 30); ctx.stroke();
+  if (count) {
+    ctx.fillStyle = '#EF4444';
+    ctx.beginPath(); ctx.arc(46, 18, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 24px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(count > 9 ? '9+' : String(count), 46, 19);
+  }
+  if (count !== lastBadge) {
+    $('favicon').href = canvas.toDataURL();
+    lastBadge = count;
+  }
+}
+
+async function pollStatus() {
+  try {
+    const status = await api('/api/status');
+    if (!jobs.running && !state.loading && status.loaded && status.checkedAt && status.checkedAt !== state.checkedAt) {
+      await loadPackages(false);
+    } else {
+      updateBadge(status.updates);
+      renderStats();
+    }
+  } catch {
+  }
+}
+
+function initShell() {
+  const theme = localStorage.getItem('uc.theme') ?? 'dark';
+  document.documentElement.dataset.theme = theme === 'light' ? 'dark' : 'light';
+  toggleTheme();
+
+  $('refresh').replaceChildren(icon('refresh'), h('span', { text: 'Check now' }));
+  $('updateAll').replaceChildren(icon('update'), h('span', { text: 'Update all' }));
+  $('paletteOpen').prepend(icon('command'));
+  $('searchIcon').replaceWith(icon('search', 'search-icon'));
+  $('brandIcon').replaceWith(icon('logo', 'brand-icon'));
+  $('drawerClose').replaceChildren(icon('x'));
+  $('consoleIcon').replaceWith(icon('terminal'));
+  $('consoleChevron').replaceWith(icon('chevron', 'chevron'));
+  $('consoleClear').replaceChildren(h('span', { text: 'Clear' }));
+  for (const b of document.querySelectorAll('[data-layout]')) b.prepend(icon(b.dataset.layout === 'table' ? 'list' : 'grid'));
+
+  $('refresh').addEventListener('click', () => loadPackages(true));
+  $('updateAll').addEventListener('click', () => updateAll(state.view === 'all' ? null : state.view));
+  $('themeToggle').addEventListener('click', toggleTheme);
+  $('paletteOpen').addEventListener('click', () => openPalette(paletteItems));
+  $('search').addEventListener('input', e => { state.search = e.target.value.trim().toLowerCase(); renderContent(); });
+  for (const b of document.querySelectorAll('[data-filter]')) b.addEventListener('click', () => setFilter(b.dataset.filter));
+  $('clockIcon').replaceWith(icon('clock', 'clock-icon'));
+  for (const b of document.querySelectorAll('[data-clock]')) b.addEventListener('click', () => setClock(b.dataset.clock));
+  for (const b of document.querySelectorAll('[data-layout]')) b.addEventListener('click', () => {
+    state.layout = b.dataset.layout;
+    localStorage.setItem('uc.layout', state.layout);
+    render();
+  });
+
+  document.addEventListener('keydown', e => {
+    const typing = e.target.closest('input, textarea, select');
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(paletteItems); }
+    else if (e.key === '/' && !typing) { e.preventDefault(); $('search').focus(); }
+    else if (e.key === 'Escape' && drawerKey() && !document.querySelector('.backdrop')) { closeDrawer(); }
+  });
+
+  window.addEventListener('hashchange', () => setView(location.hash.replace(/^#\/?/, '') || 'all'));
+  state.view = location.hash.replace(/^#\/?/, '') || 'all';
+}
+
+initShell();
+initConsole();
+initDrawer({
+  busy: () => jobs.running,
+  update: updateOne,
+  uninstall,
+  pin,
+  openFolder,
+  find: findPackage,
+  history: () => loadHistory(false),
+  onClose: () => render(),
+});
+jobs.onChange(() => {
+  render();
+  for (const b of document.querySelectorAll('#drawer [data-busy]')) b.disabled = jobs.running;
+});
+jobs.onIdle = async () => {
+  await Promise.all([loadPackages(false), loadHistory(true)]);
+  if (state.view === 'history') render();
+  const key = drawerKey();
+  if (key) {
+    const [source, ...rest] = key.split('/');
+    const p = findPackage(source, rest.join('/'));
+    if (p) openDrawer(p); else closeDrawer();
+  }
+};
+
+if (state.view === 'history') loadHistory(true).then(render);
+loadPackages(false);
+setInterval(pollStatus, 60_000);
+setInterval(renderStats, 30_000);

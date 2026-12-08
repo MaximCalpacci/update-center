@@ -3,15 +3,27 @@ using System.Threading.Channels;
 
 namespace UpdateCenter.Jobs;
 
-public sealed class UpdateJob(string id, string source, string title, IReadOnlyList<CommandSpec> commands)
+public sealed record JobRequest(
+    string Action,
+    string Source,
+    string Title,
+    IReadOnlyList<CommandSpec> Commands,
+    string? PackageId = null,
+    string? FromVersion = null,
+    string? ToVersion = null);
+
+public sealed class UpdateJob(string id, JobRequest request)
 {
     private readonly List<string> _lines = [];
     private readonly Lock _gate = new();
 
     public string Id { get; } = id;
-    public string Source { get; } = source;
-    public string Title { get; } = title;
-    public IReadOnlyList<CommandSpec> Commands { get; } = commands;
+    public JobRequest Request { get; } = request;
+    public string Action => Request.Action;
+    public string Source => Request.Source;
+    public string Title => Request.Title;
+    public string? PackageId => Request.PackageId;
+    public DateTimeOffset CreatedAt { get; } = DateTimeOffset.Now;
     public string State { get; private set; } = "queued";
     public int? ExitCode { get; private set; }
 
@@ -43,14 +55,14 @@ public sealed class UpdateJob(string id, string source, string title, IReadOnlyL
     }
 }
 
-public sealed class UpdateJobQueue(PackageCatalog catalog, ILogger<UpdateJobQueue> logger) : BackgroundService
+public sealed class UpdateJobQueue(PackageCatalog catalog, HistoryStore history, ILogger<UpdateJobQueue> logger) : BackgroundService
 {
     private readonly Channel<UpdateJob> _queue = Channel.CreateUnbounded<UpdateJob>();
     private readonly ConcurrentDictionary<string, UpdateJob> _jobs = new();
 
-    public UpdateJob Enqueue(string source, string title, IReadOnlyList<CommandSpec> commands)
+    public UpdateJob Enqueue(JobRequest request)
     {
-        var job = new UpdateJob(Guid.NewGuid().ToString("N"), source, title, commands);
+        var job = new UpdateJob(Guid.NewGuid().ToString("N"), request);
         _jobs[job.Id] = job;
         _queue.Writer.TryWrite(job);
         return job;
@@ -58,7 +70,9 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, ILogger<UpdateJobQueu
 
     public UpdateJob? Find(string id) => _jobs.GetValueOrDefault(id);
 
-    public IEnumerable<UpdateJob> All => _jobs.Values;
+    public IEnumerable<UpdateJob> All => _jobs.Values.OrderBy(j => j.CreatedAt);
+
+    public bool IsBusy => _jobs.Values.Any(j => j.State is "queued" or "running");
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -68,7 +82,7 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, ILogger<UpdateJobQueu
             var exitCode = 0;
             try
             {
-                foreach (var command in job.Commands)
+                foreach (var command in job.Request.Commands)
                 {
                     job.Append($"> {command}");
                     var code = await ProcessRunner.StreamAsync(command, job.Append, stoppingToken);
@@ -78,14 +92,40 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, ILogger<UpdateJobQueu
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "Update job {Title} failed", job.Title);
+                logger.LogError(ex, "Job {Title} failed", job.Title);
                 job.Append($"error: {ex.Message}");
                 exitCode = -1;
             }
 
             job.Append("refreshing package list...");
-            await catalog.RefreshAsync(job.Source, stoppingToken);
+            try
+            {
+                await catalog.RefreshAsync(job.Source, stoppingToken);
+            }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Refresh after {Title} failed", job.Title);
+                job.Append($"could not refresh the list: {ex.Message}");
+            }
+            Record(job, exitCode);
             job.Finish(exitCode);
+        }
+    }
+
+    private void Record(UpdateJob job, int exitCode)
+    {
+        try
+        {
+            var (lines, _) = job.Snapshot(0);
+            var request = job.Request;
+            var after = request.PackageId is null ? null : catalog.FindPackage(request.Source, request.PackageId);
+            var toVersion = request.Action == "update" ? after?.Installed ?? request.ToVersion : request.ToVersion;
+            history.Add(new HistoryEntry(DateTimeOffset.Now, request.Action, request.Source, request.PackageId, request.Title,
+                request.FromVersion, toVersion, exitCode == 0, exitCode, lines));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Could not save history for {Title}", job.Title);
         }
     }
 }

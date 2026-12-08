@@ -1,36 +1,98 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
   <title>Update Center</title>
+  <link id="favicon" rel="icon" href="data:,">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <header>
-    <h1>Update Center</h1>
-    <div class="toolbar">
-      <button id="refresh">Refresh</button>
-      <select id="source"><option value="">All sources</option></select>
-      <label><input type="checkbox" id="onlyUpdates" checked> Only updates</label>
-      <input type="search" id="search" placeholder="Search name or id">
-      <span id="summary"></span>
-      <button id="updateAll" class="primary">Update all</button>
+  <a class="skip-link" href="#content">Skip to packages</a>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Sources">
+      <div class="brand">
+        <span id="brandIcon"></span>
+        <div>
+          <div class="brand-name">Update Center</div>
+          <div class="brand-sub">winget · npm · pipx · uv · .NET</div>
+        </div>
+      </div>
+      <nav id="sourceNav" class="nav"></nav>
+      <div class="sidebar-foot">
+        <button id="paletteOpen" type="button" class="btn btn-ghost palette-trigger"><span>Commands</span><kbd>Ctrl K</kbd></button>
+        <button id="themeToggle" type="button" class="btn btn-ghost"></button>
+        <div class="clock-row">
+          <span id="clockIcon"></span>
+          <span class="clock-label">Clock</span>
+          <div class="segmented segmented-sm" role="group" aria-label="Clock format">
+            <button type="button" data-clock="12">12h</button>
+            <button type="button" data-clock="24">24h</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="titles">
+          <h1 id="pageTitle">All packages</h1>
+          <p id="pageSubtitle" class="muted"></p>
+        </div>
+        <div class="top-actions">
+          <button id="refresh" type="button" class="btn"></button>
+          <button id="updateAll" type="button" class="btn btn-primary"></button>
+        </div>
+      </header>
+
+      <section id="stats" class="stats" aria-label="Summary"></section>
+
+      <div id="listTools" class="toolbar">
+        <label class="search">
+          <span id="searchIcon"></span>
+          <span class="sr-only">Search packages</span>
+          <input id="search" type="search" placeholder="Search name, id or folder" autocomplete="off" spellcheck="false">
+          <kbd>/</kbd>
+        </label>
+        <div class="segmented" role="group" aria-label="Filter">
+          <button type="button" data-filter="all">All</button>
+          <button type="button" data-filter="updates">Updates</button>
+          <button type="button" data-filter="pinned">Pinned</button>
+        </div>
+        <div class="segmented" role="group" aria-label="Layout">
+          <button type="button" data-layout="table" title="Table"><span class="sr-only">Table</span></button>
+          <button type="button" data-layout="cards" title="Cards"><span class="sr-only">Cards</span></button>
+        </div>
+      </div>
+
+      <div id="errors" class="errors"></div>
+      <div id="content" class="content" tabindex="-1"></div>
+    </main>
+
+    <aside id="drawer" class="drawer" aria-hidden="true" aria-labelledby="drawerTitle">
+      <div class="drawer-top">
+        <div id="drawerHead" class="drawer-head"></div>
+        <button id="drawerClose" type="button" class="btn btn-ghost btn-icon" aria-label="Close details"></button>
+      </div>
+      <div id="drawerBody" class="drawer-body"></div>
+    </aside>
+  </div>
+
+  <section id="console" class="console" aria-label="Console">
+    <div class="console-bar">
+      <button id="consoleToggle" type="button" class="console-toggle" aria-expanded="false" aria-controls="consoleText">
+        <span id="consoleIcon"></span>
+        <span class="console-title">Console</span>
+        <span id="consoleStatus" class="console-status"></span>
+        <span id="consoleChevron"></span>
+      </button>
+      <button id="consoleClear" type="button" class="btn btn-ghost btn-sm"></button>
     </div>
-  </header>
-  <main>
-    <div id="errors"></div>
-    <table>
-      <thead>
-        <tr><th>Name</th><th>Id</th><th>Installed</th><th>Latest</th><th></th></tr>
-      </thead>
-      <tbody id="rows"></tbody>
-    </table>
-  </main>
-  <section id="log">
-    <div class="log-header"><span id="logTitle">Output</span><button id="clearLog">Clear</button></div>
-    <pre id="logText"></pre>
+    <div id="consoleText" class="console-text mono" role="log" aria-live="polite"></div>
   </section>
-  <script src="app.js"></script>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

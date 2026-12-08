@@ -1,6 +1,28 @@
 # Update Center
 
-A local web page that lists what's installed through winget, npm (global), pipx, uv tools and dotnet global tools, with the installed and latest version of each. You can update one package or all of them.
+A local web page that lists what's installed through winget, npm (global), pipx, uv tools and dotnet global tools, with the installed and latest version of each. You can update one package or all of them, or delete a package.
+
+## What the page shows
+
+- Each package's folder, with buttons to open it in Explorer or copy the path.
+- A details panel (click a row): size on disk, whether it is on PATH, the commands it provides, description, license, homepage and release notes, what it depends on, which installed packages depend on it, and which of its programs are running now.
+- A warning before an update or delete when one of the package's programs is running.
+- Pin and unpin for winget packages.
+- History of every update, delete and pin made from the page, with the command output. It is kept in `%APPDATA%\UpdateCenter\history.json` (last 500 entries) and survives reinstalls.
+- A background check for updates. The tab title and icon show how many updates are waiting.
+- Ctrl+K opens a command palette; `/` jumps to search. Dark and light themes.
+
+Some packages can't be deleted from the page because Update Center needs them: the .NET runtime it runs on, winget's App Installer, npm itself, and the winget packages for Node.js and uv (which the npm and uv sources need). Python is not protected because several versions are often installed side by side.
+
+"Used by" for winget needs `winget show` for every installed package. That index is built in the background after start-up, so the panel can say "still indexing" for the first minute.
+
+## Settings
+
+`appsettings.json`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `BackgroundCheck:IntervalHours` | `4` | How often to check for updates in the background. `0` turns it off. Allowed: 0, or 0.25 to 720. Any other value stops the app at start-up with an error. |
 
 ## Run
 
@@ -22,7 +44,15 @@ To keep it running without a terminal, run `.\install-autostart.ps1`. It publish
 | uv | `uv tool list` | `uv tool list --outdated` | `uv tool upgrade <name>` | `uv tool upgrade --all` |
 | dotnet | `dotnet tool list -g --format json` | NuGet flat container API, highest stable version | `dotnet tool update -g <id>` | each outdated tool |
 
-The list is loaded once and kept in memory. Use Refresh to check again. After an update finishes, the app lists that source again.
+| Source | Folder | Delete | Details and dependencies |
+|---|---|---|---|
+| winget | `winget list --source winget --details` (`Installed Location`; some installers don't report one) | `winget uninstall --id <id> --exact` | `winget show --id <id> --exact` |
+| npm | `npm root -g` + name | `npm uninstall -g <name>` | the package's `package.json` |
+| pipx | venv folder from `pipx list --json` | `pipx uninstall <name>` | PyPI JSON API |
+| uv | `uv tool list --show-paths` | `uv tool uninstall <name>` | PyPI JSON API |
+| dotnet | `%USERPROFILE%\.dotnet\tools\.store\<id>` | `dotnet tool uninstall -g <id>` | the package's `.nuspec` on NuGet |
+
+The list is loaded once and kept in memory. Use Check now to check again. After a job finishes, the app lists that source again.
 
 ## Notes
 

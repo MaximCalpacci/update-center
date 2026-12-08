@@ -1,6 +1,8 @@
+using System.Text.RegularExpressions;
+
 namespace UpdateCenter.Sources;
 
-public sealed class WingetSource : IPackageSource
+public sealed partial class WingetSource : IPackageSource
 {
     private static readonly string[] CommonFlags = ["--accept-source-agreements", "--disable-interactivity"];
     private static readonly string[] UpgradeFlags = ["--accept-package-agreements", .. CommonFlags];
@@ -11,12 +13,19 @@ public sealed class WingetSource : IPackageSource
     {
         var list = ProcessRunner.RunAsync(new CommandSpec("winget", ["list", "--source", "winget", .. CommonFlags]), ct);
         var pins = ProcessRunner.RunAsync(new CommandSpec("winget", ["pin", "list", .. CommonFlags]), ct);
+        var details = ProcessRunner.RunAsync(new CommandSpec("winget", ["list", "--source", "winget", "--details", .. CommonFlags]), ct);
         var listResult = await list;
         if (listResult.ExitCode != 0 && string.IsNullOrWhiteSpace(listResult.Output))
         {
             throw new InvalidOperationException($"winget list failed ({listResult.ExitCode}): {listResult.Error}");
         }
-        return ParseList(listResult.Output, ParsePinnedIds((await pins).Output));
+
+        var locations = ParseDetails((await details).Output)
+            .Where(d => d.Value.ContainsKey("Installed Location"))
+            .ToDictionary(d => d.Key, d => d.Value["Installed Location"], StringComparer.OrdinalIgnoreCase);
+        return ParseList(listResult.Output, ParsePinnedIds((await pins).Output))
+            .Select(p => p with { Location = locations.GetValueOrDefault(p.Id) })
+            .ToList();
     }
 
     public CommandSpec UpdateCommand(PackageInfo package) =>
@@ -24,6 +33,18 @@ public sealed class WingetSource : IPackageSource
 
     public IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages) =>
         [new("winget", ["upgrade", "--all", "--source", "winget", .. UpgradeFlags])];
+
+    public CommandSpec UninstallCommand(PackageInfo package) =>
+        new("winget", ["uninstall", "--id", package.Id, "--exact", "--source", "winget", .. CommonFlags]);
+
+    public static CommandSpec PinCommand(string id, bool pin) =>
+        new("winget", ["pin", pin ? "add" : "remove", "--id", id, "--exact", "--source", "winget", .. CommonFlags]);
+
+    public async Task<SourceDetails> DetailsAsync(PackageInfo package, CancellationToken ct)
+    {
+        var result = await ProcessRunner.RunAsync(new CommandSpec("winget", ["show", "--id", package.Id, "--exact", "--source", "winget", .. CommonFlags]), ct);
+        return result.ExitCode == 0 ? ParseShow(result.Output) : SourceDetails.Empty;
+    }
 
     internal static IReadOnlyList<PackageInfo> ParseList(string output, IReadOnlySet<string> pinnedIds) =>
         TableParser.Parse(output)
@@ -49,7 +70,91 @@ public sealed class WingetSource : IPackageSource
             .Select(row => row["Id"])
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+    internal static IReadOnlyDictionary<string, Dictionary<string, string>> ParseDetails(string output)
+    {
+        var blocks = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string>? current = null;
+        foreach (var line in Lines(output))
+        {
+            var header = DetailsHeader().Match(line);
+            if (header.Success)
+            {
+                current = blocks[header.Groups["id"].Value] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+            else if (current is not null && KeyValue().Match(line) is { Success: true } pair)
+            {
+                current[pair.Groups["key"].Value] = pair.Groups["value"].Value.Trim();
+            }
+        }
+        return blocks;
+    }
+
+    internal static SourceDetails ParseShow(string output)
+    {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var dependencies = new List<string>();
+        string? openKey = null;
+        int? dependencyIndent = null;
+
+        foreach (var line in Lines(output))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0)
+            {
+                continue;
+            }
+            var indent = line.Length - line.TrimStart().Length;
+
+            if (dependencyIndent is { } depth)
+            {
+                if (indent > depth)
+                {
+                    dependencies.Add(trimmed.Split(' ')[0]);
+                    continue;
+                }
+                dependencyIndent = null;
+            }
+
+            if (trimmed.StartsWith("- Package Dependencies:", StringComparison.OrdinalIgnoreCase))
+            {
+                dependencyIndent = indent;
+            }
+            else if (indent == 0)
+            {
+                var pair = KeyValue().Match(line);
+                openKey = pair.Success ? pair.Groups["key"].Value : null;
+                if (openKey is not null)
+                {
+                    values[openKey] = pair.Groups["value"].Value.Trim();
+                }
+            }
+            else if (openKey == "Description")
+            {
+                values[openKey] = (values[openKey] + "\n" + trimmed).Trim();
+            }
+        }
+
+        return new SourceDetails(
+            values.GetValueOrDefault("Description"),
+            values.GetValueOrDefault("Publisher"),
+            NullIfEmpty(values.GetValueOrDefault("Homepage")) ?? NullIfEmpty(values.GetValueOrDefault("Publisher Url")),
+            NullIfEmpty(values.GetValueOrDefault("Release Notes Url")),
+            NullIfEmpty(values.GetValueOrDefault("License")),
+            dependencies);
+    }
+
+    private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+    private static IEnumerable<string> Lines(string output) =>
+        output.Split('\n').Select(TextCleaner.LastSegment);
+
     private static bool IsPackageRow(Dictionary<string, string> row) =>
         row.TryGetValue("Id", out var id) && id.Length > 0 && !id.Contains(' ')
         && row.TryGetValue("Version", out var version) && version.Length > 0;
+
+    [GeneratedRegex(@"^\(\d+/\d+\)\s+(?<name>.+?)\s+\[(?<id>[^\]\s]+)\]\s*$")]
+    private static partial Regex DetailsHeader();
+
+    [GeneratedRegex(@"^\s*(?<key>[A-Za-z][A-Za-z ]*?):(?:\s(?<value>.*)|$)")]
+    private static partial Regex KeyValue();
 }
