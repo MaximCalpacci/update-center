@@ -83,10 +83,88 @@ public class ParserTests
     [Fact]
     public void Dotnet_and_pipx_installed_lists_parse()
     {
-        var tools = DotnetToolSource.ParseInstalled("""{"version":1,"data":[{"packageId":"dotnet-ef","version":"9.0.6","commands":["dotnet-ef"]}]}""");
-        Assert.Equal(("dotnet-ef", "9.0.6"), Assert.Single(tools));
+        var tool = Assert.Single(DotnetToolSource.ParseInstalled("""{"version":1,"data":[{"packageId":"dotnet-ef","version":"9.0.6","commands":["dotnet-ef"]}]}"""));
+        Assert.Equal(("dotnet-ef", "9.0.6"), (tool.Id, tool.Version));
+        Assert.Equal(["dotnet-ef"], tool.Commands);
 
-        var pipx = PipxSource.ParseInstalled("""{"venvs":{"claude-swap":{"metadata":{"main_package":{"package":"claude-swap","package_version":"1.2.0"}}}}}""");
-        Assert.Equal(("claude-swap", "1.2.0"), Assert.Single(pipx));
+        var pipx = Assert.Single(PipxSource.ParseInstalled("""{"venvs":{"claude-swap":{"metadata":{"main_package":{"package":"claude-swap","package_version":"1.2.0"}}}}}"""));
+        Assert.Equal(("claude-swap", "1.2.0"), (pipx.Name, pipx.Version));
+        Assert.Null(pipx.Location);
+    }
+
+    [Fact]
+    public void Pipx_location_is_the_venv_folder_above_the_scripts()
+    {
+        var venv = PipxSource.ParseInstalled(Sample("pipx-list.json")).First(v => v.Name == "claude-swap");
+
+        Assert.EndsWith(@"pipx\venvs\claude-swap", venv.Location);
+        Assert.Contains("claude-swap", venv.Commands);
+    }
+
+    [Fact]
+    public void Winget_details_map_ids_to_installed_locations()
+    {
+        var details = WingetSource.ParseDetails(Sample("winget-list-details.txt"));
+
+        Assert.Equal(@"C:\Program Files\7-Zip\", details["7zip.7zip"]["Installed Location"]);
+        Assert.Equal("Igor Pavlov", details["7zip.7zip"]["Publisher"]);
+        Assert.False(details["AdGuard.AdGuard"].ContainsKey("Installed Location"));
+        Assert.StartsWith(@"C:\Program Files\WindowsApps\Claude_", details["Anthropic.Claude"]["Installed Location"]);
+    }
+
+    [Fact]
+    public void Winget_show_reads_links_license_and_package_dependencies()
+    {
+        var git = WingetSource.ParseShow(Sample("winget-show.txt"));
+        Assert.Equal("https://gitforwindows.org/", git.Homepage);
+        Assert.Equal("GPL-2.0", git.License);
+        Assert.Equal("https://github.com/git-for-windows/git/releases/tag/v2.56.1.windows.2", git.ReleaseNotesUrl);
+        Assert.StartsWith("Git is a free and open source", git.Description);
+        Assert.Contains("Git for Windows focuses", git.Description);
+        Assert.Empty(git.Dependencies!);
+
+        var terminal = WingetSource.ParseShow(Sample("winget-show-deps.txt"));
+        Assert.Equal(["Microsoft.UI.Xaml.2.8"], terminal.Dependencies);
+    }
+
+    [Fact]
+    public void Uv_show_paths_gives_location_and_executables()
+    {
+        var tool = Assert.Single(UvToolSource.Parse(Sample("uv-list-paths.txt"), Sample("uv-outdated.txt")));
+
+        Assert.EndsWith(@"uv\tools\graphifyy", tool.Location);
+        Assert.Equal(["graphify", "graphify-mcp"], tool.Commands);
+        Assert.Equal("0.9.128", tool.Installed);
+    }
+
+    [Fact]
+    public void Npm_manifest_gives_bin_commands_dependencies_and_repository_link()
+    {
+        var manifest = NpmSource.ParseManifest(Sample("npm-package.json"));
+
+        Assert.Equal(["graphql"], manifest.Commands);
+        Assert.Contains("@graphql-cli/common", manifest.Dependencies);
+        Assert.Equal("https://github.com/Urigo/graphql-cli", manifest.Homepage);
+        Assert.Equal("MIT", manifest.License);
+
+        var single = NpmSource.ParseManifest("""{"name":"@scope/tool","bin":"cli.js","repository":"git+https://github.com/a/b.github.io.git"}""");
+        Assert.Equal(["tool"], single.Commands);
+        Assert.Equal("https://github.com/a/b.github.io", single.Homepage);
+    }
+
+    [Fact]
+    public void Nuspec_and_pypi_metadata_parse()
+    {
+        var ef = DotnetToolSource.ParseNuspec(Sample("dotnet-ef.nuspec"));
+        Assert.Equal("https://docs.microsoft.com/ef/core/", ef.Homepage);
+        Assert.Equal("MIT", ef.License);
+
+        using var pypi = System.Text.Json.JsonDocument.Parse(Sample("pypi-graphifyy.json"));
+        var graphify = PyPi.ParseDetails(pypi.RootElement.GetProperty("info"));
+        Assert.Equal("https://graphify.com", graphify.Homepage);
+        Assert.Equal("Apache-2.0", graphify.License);
+        Assert.Contains("networkx", graphify.Dependencies!);
+        Assert.Contains("tree-sitter", graphify.Dependencies!);
+        Assert.Contains("tomli", graphify.Dependencies!);
     }
 }

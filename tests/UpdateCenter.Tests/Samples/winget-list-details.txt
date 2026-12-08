@@ -1,0 +1,45 @@
+(1/103) 7-Zip 26.06 (x64) [7zip.7zip]
+Version: 26.06
+Publisher: Igor Pavlov
+Local Identifier: ARP\Machine\X64\7-Zip
+Product Code: 7-zip
+Installer Category: exe
+Installed Scope: Machine
+Installed Architecture: X64
+Installed Location: C:\Program Files\7-Zip\
+Origin Source: winget
+(2/103) AdGuard [AdGuard.AdGuard]
+Version: 8.0.5604.0
+Publisher: Adguard Software Limited
+Local Identifier: ARP\Machine\X86\{0d31c87e-df26-4122-8612-a1dc39d89b54}
+Product Code: {0d31c87e-df26-4122-8612-a1dc39d89b54}
+Installer Category: exe
+Installed Scope: Machine
+Installed Architecture: X86
+Origin Source: winget
+(3/103) Adobe Acrobat (64-bit) [Adobe.Acrobat.Reader.64-bit]
+Version: 26.003.22182
+Publisher: Adobe
+Local Identifier: ARP\Machine\X64\{AC76BA86-1033-FF00-7760-BC15014EA700}
+Product Code: {ac76ba86-1033-ff00-7760-bc15014ea700}
+Upgrade Code: {ac76ba86-0000-0000-7760-7e8a45000000}
+Installer Category: msi
+Installed Scope: Machine
+Installed Architecture: X64
+Installed Locale: en-US
+Installed Location: C:\Program Files\Adobe\Acrobat DC\
+Origin Source: winget
+(4/103) App Installer [Microsoft.AppInstaller]
+Version: 1.30.310.0
+Local Identifier: MSIX\Microsoft.DesktopAppInstaller_1.30.310.0_x64__8wekyb3d8bbwe
+Package Family Name: microsoft.desktopappinstaller_8wekyb3d8bbwe
+Installer Category: msix
+Installed Architecture: X64
+Installed Location: C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_1.30.310.0_x64__8wekyb3d8bbwe
+(5/103) Claude [Anthropic.Claude]
+Version: 18.35363.2.0
+Local Identifier: MSIX\Claude_18.35363.2.0_x64__pzs8sxrjxfjjc
+Package Family Name: claude_pzs8sxrjxfjjc
+Installer Category: msix
+Installed Architecture: X64
+Installed Location: C:\Program Files\WindowsApps\Claude_18.35363.2.0_x64__pzs8sxrjxfjjc

@@ -9,6 +9,8 @@ public sealed class PackageCatalog(IEnumerable<IPackageSource> sources, ILogger<
 
     public IReadOnlyList<IPackageSource> Sources { get; } = sources.ToList();
 
+    public event Action<string>? SourceRefreshed;
+
     public IPackageSource? FindSource(string name) =>
         Sources.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
 
@@ -20,8 +22,13 @@ public sealed class PackageCatalog(IEnumerable<IPackageSource> sources, ILogger<
                 .Where(s => refresh || !_results.ContainsKey(s.Name))
                 .Select(s => RefreshAsync(s.Name, ct)));
         }
-        return Sources.Select(s => _results.GetValueOrDefault(s.Name) ?? new SourceResult(s.Name, [], "not loaded")).ToList();
+        return Snapshot();
     }
+
+    public IReadOnlyList<SourceResult> Snapshot() =>
+        Sources.Select(s => _results.GetValueOrDefault(s.Name) ?? new SourceResult(s.Name, [], "not loaded", DateTimeOffset.MinValue)).ToList();
+
+    public bool IsLoaded => _results.Count == Sources.Count;
 
     public async Task RefreshAsync(string sourceName, CancellationToken ct)
     {
@@ -34,15 +41,16 @@ public sealed class PackageCatalog(IEnumerable<IPackageSource> sources, ILogger<
         try
         {
             var packages = await source.ListAsync(ct);
-            _results[source.Name] = new SourceResult(source.Name, packages.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList(), null);
+            _results[source.Name] = new SourceResult(source.Name, packages.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList(), null, DateTimeOffset.Now);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Listing {Source} failed", source.Name);
             _results[source.Name] = new SourceResult(source.Name, [], ex is System.ComponentModel.Win32Exception
                 ? $"{source.Name} is not installed or not on PATH"
-                : ex.Message);
+                : ex.Message, DateTimeOffset.Now);
         }
+        SourceRefreshed?.Invoke(source.Name);
     }
 
     public PackageInfo? FindPackage(string sourceName, string id) =>

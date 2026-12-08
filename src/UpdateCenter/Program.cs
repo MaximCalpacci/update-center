@@ -21,13 +21,24 @@ builder.Services.AddSingleton<IPackageSource, PipxSource>();
 builder.Services.AddSingleton<IPackageSource, UvToolSource>();
 builder.Services.AddSingleton<IPackageSource, DotnetToolSource>();
 builder.Services.AddSingleton<PackageCatalog>();
+builder.Services.AddSingleton<PackageInsights>();
+builder.Services.AddSingleton<HistoryStore>();
 builder.Services.AddSingleton<UpdateJobQueue>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateJobQueue>());
+builder.Services.AddOptions<BackgroundCheckOptions>()
+    .Bind(builder.Configuration.GetSection("BackgroundCheck"))
+    .ValidateOnStart();
+builder.Services.AddSingleton<Microsoft.Extensions.Options.IValidateOptions<BackgroundCheckOptions>, BackgroundCheckOptionsValidator>();
+builder.Services.AddHostedService<BackgroundCheck>();
 
 var app = builder.Build();
 
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    // Without this the browser keeps old scripts after a republish while index.html is already new.
+    OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache",
+});
 
 app.Use(async (context, next) =>
 {
@@ -42,15 +53,38 @@ app.Use(async (context, next) =>
 app.MapGet("/api/packages", (bool? refresh, PackageCatalog catalog, CancellationToken ct) =>
     catalog.GetAsync(refresh == true, ct));
 
-app.MapPost("/api/update", (UpdateRequest request, PackageCatalog catalog, UpdateJobQueue queue) =>
+app.MapGet("/api/status", (PackageCatalog catalog, UpdateJobQueue queue) =>
 {
-    var source = catalog.FindSource(request.Source);
-    var package = source is null ? null : catalog.FindPackage(source.Name, request.Id);
+    var results = catalog.Snapshot();
+    var loaded = results.Where(r => r.CheckedAt != DateTimeOffset.MinValue).ToList();
+    return new
+    {
+        loaded = catalog.IsLoaded,
+        updates = results.Sum(r => r.Packages.Count(p => p.UpdateAvailable)),
+        checkedAt = loaded.Count == 0 ? (DateTimeOffset?)null : loaded.Min(r => r.CheckedAt),
+        busy = queue.IsBusy,
+    };
+});
+
+app.MapGet("/api/details", async (string source, string id, PackageCatalog catalog, PackageInsights insights, CancellationToken ct) =>
+    Lookup(catalog, source, id) is var (s, p) && s is not null && p is not null
+        ? Results.Ok(await insights.DetailsAsync(s, p, ct))
+        : UnknownPackage(source, id));
+
+app.MapGet("/api/in-use", (string source, string id, PackageCatalog catalog) =>
+    Lookup(catalog, source, id) is var (s, p) && s is not null && p is not null
+        ? Results.Ok(new { running = PackageInsights.RunningFrom(p.Location), protectedReason = PackageInsights.ProtectedReason(s.Name, p) })
+        : UnknownPackage(source, id));
+
+app.MapPost("/api/update", (PackageRequest request, PackageCatalog catalog, UpdateJobQueue queue) =>
+{
+    var (source, package) = Lookup(catalog, request.Source, request.Id);
     if (source is null || package is null)
     {
-        return Results.BadRequest(new { error = $"Unknown package {request.Source}/{request.Id}. Refresh the list first." });
+        return UnknownPackage(request.Source, request.Id);
     }
-    var job = queue.Enqueue(source.Name, $"{source.Name}: {package.Name}", [source.UpdateCommand(package)]);
+    var job = queue.Enqueue(new JobRequest("update", source.Name, $"Update {package.Name}", [source.UpdateCommand(package)],
+        package.Id, package.Installed, package.Latest));
     return Results.Ok(new { jobId = job.Id });
 });
 
@@ -66,14 +100,57 @@ app.MapPost("/api/update-all", (UpdateAllRequest request, PackageCatalog catalog
 
     var jobs = sources
         .Where(s => catalog.Packages(s.Name).Any(p => p.UpdateAvailable))
-        .Select(s => queue.Enqueue(s.Name, $"{s.Name}: update all", s.UpdateAllCommands(catalog.Packages(s.Name))))
+        .Select(s => queue.Enqueue(new JobRequest("update-all", s.Name, $"Update all {s.Name} packages",
+            s.UpdateAllCommands(catalog.Packages(s.Name)))))
         .Select(j => j.Id)
         .ToList();
     return Results.Ok(new { jobIds = jobs });
 });
 
+app.MapPost("/api/uninstall", (PackageRequest request, PackageCatalog catalog, UpdateJobQueue queue) =>
+{
+    var (source, package) = Lookup(catalog, request.Source, request.Id);
+    if (source is null || package is null)
+    {
+        return UnknownPackage(request.Source, request.Id);
+    }
+    if (PackageInsights.ProtectedReason(source.Name, package) is { } reason)
+    {
+        return Results.BadRequest(new { error = $"{package.Name} cannot be deleted here. {reason}" });
+    }
+    var job = queue.Enqueue(new JobRequest("uninstall", source.Name, $"Delete {package.Name}", [source.UninstallCommand(package)],
+        package.Id, package.Installed));
+    return Results.Ok(new { jobId = job.Id });
+});
+
+app.MapPost("/api/pin", (PinRequest request, PackageCatalog catalog, UpdateJobQueue queue) =>
+{
+    var package = catalog.FindPackage("winget", request.Id);
+    if (package is null)
+    {
+        return UnknownPackage("winget", request.Id);
+    }
+    var title = $"{(request.Pinned ? "Pin" : "Unpin")} {package.Name}";
+    var job = queue.Enqueue(new JobRequest(request.Pinned ? "pin" : "unpin", "winget", title,
+        [WingetSource.PinCommand(package.Id, request.Pinned)], package.Id, package.Installed));
+    return Results.Ok(new { jobId = job.Id });
+});
+
+app.MapPost("/api/open-folder", (PackageRequest request, PackageCatalog catalog) =>
+{
+    var (_, package) = Lookup(catalog, request.Source, request.Id);
+    if (package?.Location is not { } location || !Directory.Exists(location))
+    {
+        return Results.BadRequest(new { error = "This package has no known folder." });
+    }
+    Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { location }, UseShellExecute = false })?.Dispose();
+    return Results.Ok();
+});
+
+app.MapGet("/api/history", (HistoryStore history) => history.All());
+
 app.MapGet("/api/jobs", (UpdateJobQueue queue) =>
-    queue.All.Select(j => new { j.Id, j.Source, j.Title, j.State, j.ExitCode }));
+    queue.All.Select(j => new { j.Id, j.Action, j.Source, j.PackageId, j.Title, j.State, j.ExitCode, j.CreatedAt }));
 
 app.MapGet("/api/jobs/{id}/stream", async (string id, UpdateJobQueue queue, HttpContext context, CancellationToken ct) =>
 {
@@ -115,6 +192,17 @@ app.Lifetime.ApplicationStarted.Register(() =>
 
 app.Run();
 
-public sealed record UpdateRequest(string Source, string Id);
+static (IPackageSource? Source, PackageInfo? Package) Lookup(PackageCatalog catalog, string source, string id)
+{
+    var found = catalog.FindSource(source);
+    return (found, found is null ? null : catalog.FindPackage(found.Name, id));
+}
+
+static IResult UnknownPackage(string source, string id) =>
+    Results.BadRequest(new { error = $"Unknown package {source}/{id}. Refresh the list first." });
+
+public sealed record PackageRequest(string Source, string Id);
 
 public sealed record UpdateAllRequest(string? Source);
+
+public sealed record PinRequest(string Id, bool Pinned);

@@ -9,4 +9,8 @@ public interface IPackageSource
     CommandSpec UpdateCommand(PackageInfo package);
 
     IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages);
+
+    CommandSpec UninstallCommand(PackageInfo package);
+
+    Task<SourceDetails> DetailsAsync(PackageInfo package, CancellationToken ct);
 }
