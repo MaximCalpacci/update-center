@@ -1,0 +1,110 @@
+import { api, h, toast } from './lib.js';
+import { icon } from './icons.js';
+
+const queue = [];
+const listeners = new Set();
+let current = null;
+
+export const jobs = {
+  get running() { return current !== null || queue.length > 0; },
+  get current() { return current; },
+  get pending() { return queue.length; },
+  onChange(listener) { listeners.add(listener); },
+  onIdle: () => {},
+};
+
+function changed() {
+  for (const listener of listeners) listener();
+  renderStatus();
+}
+
+export async function enqueue(path, body, title) {
+  try {
+    const data = await api(path, body);
+    const ids = data.jobIds ?? [data.jobId];
+    if (ids.length === 0) {
+      toast('Nothing to update', 'info');
+      return;
+    }
+    ids.forEach((id, i) => queue.push({ id, title: ids.length > 1 ? `${title} (${i + 1}/${ids.length})` : title }));
+    setOpen(true);
+    if (!current) drain();
+    else changed();
+  } catch (e) {
+    toast(e.message, 'error');
+    log(`error: ${e.message}`, 'err');
+  }
+}
+
+async function drain() {
+  while (queue.length) {
+    current = queue.shift();
+    changed();
+    const done = await follow(current);
+    toast(done.state === 'succeeded' ? `${current.title}: done` : `${current.title}: failed (exit code ${done.exitCode})`,
+      done.state === 'succeeded' ? 'success' : 'error');
+  }
+  current = null;
+  changed();
+  await jobs.onIdle();
+}
+
+function follow(job) {
+  log(`── ${job.title} ──`, 'head');
+  return new Promise(resolve => {
+    const events = new EventSource(`/api/jobs/${job.id}/stream`);
+    events.onmessage = e => {
+      const line = JSON.parse(e.data);
+      log(line, line.startsWith('> ') ? 'cmd' : /error|failed/i.test(line) ? 'err' : '');
+    };
+    events.addEventListener('done', e => {
+      const done = JSON.parse(e.data);
+      setLastState(done.state);
+      events.close();
+      resolve(done);
+    });
+    events.onerror = () => { events.close(); setLastState('failed'); resolve({ state: 'failed', exitCode: null }); };
+  });
+}
+
+let lastState = 'idle';
+function setLastState(state) { lastState = state; }
+
+function log(text, kind = '') {
+  const output = document.getElementById('consoleText');
+  output.append(h('div', { class: `line ${kind}`, text }));
+  output.scrollTop = output.scrollHeight;
+}
+
+function renderStatus() {
+  const status = document.getElementById('consoleStatus');
+  status.replaceChildren();
+  if (current) {
+    status.className = 'console-status running';
+    status.append(icon('loader', 'spin'), h('span', { text: current.title }));
+    if (queue.length) status.append(h('span', { class: 'muted', text: `+${queue.length} queued` }));
+  } else {
+    const labels = { idle: 'Idle', succeeded: 'Last job finished', failed: 'Last job failed' };
+    status.className = `console-status ${lastState}`;
+    status.append(h('span', { class: 'dot' }), h('span', { text: labels[lastState] ?? 'Idle' }));
+  }
+}
+
+export function setOpen(open) {
+  const panel = document.getElementById('console');
+  panel.classList.toggle('open', open);
+  document.getElementById('consoleToggle').setAttribute('aria-expanded', String(open));
+  localStorage.setItem('uc.console', open ? 'open' : 'closed');
+}
+
+export function initConsole() {
+  document.getElementById('consoleToggle').addEventListener('click', () =>
+    setOpen(!document.getElementById('console').classList.contains('open')));
+  document.getElementById('consoleClear').addEventListener('click', () => document.getElementById('consoleText').replaceChildren());
+  setOpen(localStorage.getItem('uc.console') === 'open');
+  renderStatus();
+}
+
+export function toggleConsole() {
+  setOpen(!document.getElementById('console').classList.contains('open'));
+}

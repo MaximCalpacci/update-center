@@ -1,0 +1,165 @@
+import { api, h, button, safeUrl, formatBytes, copyText, dateTime, SOURCE_LABELS } from './lib.js';
+import { icon } from './icons.js';
+
+let actions = null;
+let currentKey = null;
+let requestId = 0;
+
+export function initDrawer(handlers) {
+  actions = handlers;
+  document.getElementById('drawerClose').addEventListener('click', closeDrawer);
+}
+
+export const drawerKey = () => currentKey;
+
+export function closeDrawer() {
+  currentKey = null;
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('drawer').setAttribute('aria-hidden', 'true');
+  actions?.onClose?.();
+}
+
+export async function openDrawer(pkg) {
+  currentKey = `${pkg.source}/${pkg.id}`;
+  const drawer = document.getElementById('drawer');
+  drawer.classList.add('open');
+  drawer.setAttribute('aria-hidden', 'false');
+  const body = document.getElementById('drawerBody');
+  const mine = ++requestId;
+
+  renderHeader(pkg);
+  body.replaceChildren(...summary(pkg), loadingSection());
+  document.getElementById('drawerClose').focus({ preventScroll: true });
+
+  try {
+    const [details, history] = await Promise.all([
+      api(`/api/details?source=${encodeURIComponent(pkg.source)}&id=${encodeURIComponent(pkg.id)}`),
+      actions.history(),
+    ]);
+    if (mine !== requestId) return;
+    body.replaceChildren(...summary(pkg, details), ...sections(pkg, details, history));
+  } catch (e) {
+    if (mine !== requestId) return;
+    body.replaceChildren(...summary(pkg), h('div', { class: 'callout danger' }, icon('alert'), h('span', { text: e.message })));
+  }
+}
+
+function renderHeader(pkg) {
+  const head = document.getElementById('drawerHead');
+  head.replaceChildren(...[
+    h('span', { class: `source-chip src-${pkg.source}` }, icon(pkg.source), SOURCE_LABELS[pkg.source] ?? pkg.source),
+    h('h2', { id: 'drawerTitle', text: pkg.name }),
+    pkg.id !== pkg.name ? h('div', { class: 'mono muted small', text: pkg.id }) : null,
+  ].filter(Boolean));
+}
+
+function summary(pkg, details) {
+  const versions = h('div', { class: 'version-block' },
+    h('div', {}, h('div', { class: 'label', text: 'Installed' }), h('div', { class: 'mono big', text: pkg.installed || '—' })),
+    pkg.updateAvailable ? icon('arrow', 'muted') : null,
+    pkg.updateAvailable ? h('div', {}, h('div', { class: 'label', text: 'Latest' }), h('div', { class: 'mono big accent', text: pkg.latest })) : h('span', { class: 'pill ok' }, icon('check'), 'Up to date'));
+
+  const buttons = h('div', { class: 'drawer-actions' },
+    pkg.updateAvailable ? button('Update', { iconName: 'update', kind: 'btn-primary', disabled: actions.busy(), onClick: () => actions.update(pkg) }) : null,
+    pkg.location ? button('Open folder', { iconName: 'folder', onClick: () => actions.openFolder(pkg) }) : null,
+    pkg.location ? button('Copy path', { iconName: 'copy', onClick: () => copyText(pkg.location) }) : null,
+    pkg.source === 'winget' ? button(pkg.pinned ? 'Unpin' : 'Pin', { iconName: 'pin', disabled: actions.busy(), onClick: () => actions.pin(pkg, !pkg.pinned) }) : null);
+
+  const badges = h('div', { class: 'badges' },
+    pkg.pinned ? h('span', { class: 'pill pin' }, icon('pin'), 'Pinned') : null,
+    details?.running?.length ? h('span', { class: 'pill warn' }, icon('activity'), 'Running now') : null,
+    details?.protectedReason ? h('span', { class: 'pill info' }, icon('shield'), 'Protected') : null);
+
+  return [versions, badges, buttons];
+}
+
+function loadingSection() {
+  return h('div', { class: 'section' }, h('div', { class: 'skeleton' }), h('div', { class: 'skeleton short' }), h('div', { class: 'skeleton' }));
+}
+
+function section(title, ...content) {
+  return h('section', { class: 'section' }, h('h3', { text: title }), ...content);
+}
+
+function fact(label, value) {
+  return value === null || value === undefined || value === '' ? null : h('div', { class: 'fact' }, h('dt', { text: label }), h('dd', {}, value));
+}
+
+function link(url, text) {
+  const safe = safeUrl(url);
+  return safe ? h('a', { href: safe, target: '_blank', rel: 'noopener noreferrer', class: 'link' }, h('span', { text: text ?? new URL(safe).host }), icon('external')) : null;
+}
+
+function packageChips(source, ids, emptyText) {
+  if (!ids?.length) return h('p', { class: 'muted', text: emptyText });
+  return h('div', { class: 'chips' }, ids.map(id => {
+    const installed = actions.find(source, id);
+    return installed
+      ? h('button', { type: 'button', class: 'chip chip-link', title: `Open ${installed.name}`, onClick: () => openDrawer(installed) }, h('span', { text: installed.name }))
+      : h('span', { class: 'chip', text: id });
+  }));
+}
+
+function sections(pkg, details, history) {
+  const meta = details.metadata ?? {};
+  const pathState = details.onPath === true ? h('span', { class: 'pill ok' }, icon('check'), 'On PATH')
+    : details.onPath === false ? h('span', { class: 'pill' }, 'Not on PATH') : null;
+
+  const location = section('Location',
+    details.location
+      ? h('div', { class: 'path-box' }, h('code', { class: 'mono', text: details.location }),
+        button('', { iconName: 'copy', title: 'Copy path', small: true, onClick: () => copyText(details.location) }))
+      : h('p', { class: 'muted', text: 'The package manager does not report a folder for this package.' }),
+    h('dl', { class: 'facts' },
+      fact('Size on disk', formatBytes(details.sizeBytes)),
+      fact('PATH', pathState)));
+
+  const about = section('About',
+    meta.description ? h('p', { class: 'description', text: meta.description }) : null,
+    h('dl', { class: 'facts' },
+      fact('Publisher', meta.publisher),
+      fact('License', meta.license),
+      fact('Homepage', meta.homepage ? link(meta.homepage) : null),
+      fact('Release notes', meta.releaseNotesUrl ? link(meta.releaseNotesUrl, 'View changelog') : null)),
+    !meta.description && !meta.publisher && !meta.license && !meta.homepage ? h('p', { class: 'muted', text: 'No metadata found.' }) : null);
+
+  const usage = section('Usage',
+    h('h4', { text: 'Commands it provides' }),
+    details.commands?.length
+      ? h('div', { class: 'chips' }, details.commands.map(c => h('code', { class: 'chip mono', text: c })))
+      : h('p', { class: 'muted', text: 'None reported.' }),
+    h('h4', { text: 'Depends on' }),
+    packageChips(pkg.source, meta.dependencies, 'No dependencies.'),
+    h('h4', { text: `Used by (installed ${SOURCE_LABELS[pkg.source] ?? pkg.source} packages)` }),
+    details.usedByComplete
+      ? packageChips(pkg.source, details.usedBy, 'Nothing installed depends on it.')
+      : h('p', { class: 'muted' }, icon('loader', 'spin'), ' Still indexing dependencies, open this panel again in a moment.'),
+    h('h4', { text: 'Running now' }),
+    details.running?.length
+      ? h('ul', { class: 'process-list' }, details.running.map(p =>
+        h('li', {}, icon('activity'), h('span', { class: 'mono', text: `${p.name}` }), h('span', { class: 'muted mono small', text: `PID ${p.pid}` }))))
+      : h('p', { class: 'muted', text: details.location ? 'Not running.' : 'Unknown, no folder reported.' }));
+
+  const mine = history.filter(e => e.source === pkg.source && e.packageId?.toLowerCase() === pkg.id.toLowerCase()).slice(0, 8);
+  const past = section('History',
+    mine.length
+      ? h('ul', { class: 'mini-history' }, mine.map(e => h('li', {},
+        h('span', { class: `status-dot ${e.succeeded ? 'ok' : 'fail'}` }),
+        h('span', { text: actionLabel(e.action) }),
+        e.fromVersion || e.toVersion ? h('span', { class: 'mono muted small', text: [e.fromVersion, e.toVersion].filter(Boolean).join(' → ') }) : null,
+        h('span', { class: 'muted small push', text: dateTime(e.at) }))))
+      : h('p', { class: 'muted', text: 'No changes made from Update Center yet.' }));
+
+  const danger = section('Danger zone',
+    details.protectedReason
+      ? h('div', { class: 'callout info' }, icon('shield'), h('span', { text: `Delete is disabled. ${details.protectedReason}` }))
+      : h('div', { class: 'danger-row' },
+        h('div', {}, h('strong', { text: 'Delete this package' }), h('p', { class: 'muted small', text: `Runs the ${pkg.source} uninstall command.` })),
+        button('Delete', { iconName: 'trash', kind: 'btn-danger', disabled: actions.busy(), onClick: () => actions.uninstall(pkg) })));
+
+  return [location, about, usage, past, danger];
+}
+
+export function actionLabel(action) {
+  return { update: 'Updated', 'update-all': 'Updated all', uninstall: 'Deleted', pin: 'Pinned', unpin: 'Unpinned' }[action] ?? action;
+}
