@@ -60,7 +60,7 @@ function summary(pkg, details) {
     pkg.updateAvailable ? h('div', {}, h('div', { class: 'label', text: 'Latest' }), h('div', { class: 'mono big accent', text: pkg.latest })) : h('span', { class: 'pill ok' }, icon('check'), 'Up to date'));
 
   const buttons = h('div', { class: 'drawer-actions' },
-    pkg.updateAvailable ? busy(button('Update', { iconName: 'update', kind: 'btn-primary', disabled: actions.busy(), onClick: () => actions.update(pkg) })) : null,
+    pkg.updateAvailable ? h('span', { class: 'update-slot', 'data-update-slot': '' }, actions.updateControl(pkg)) : null,
     pkg.location ? button('Open folder', { iconName: 'folder', onClick: () => actions.openFolder(pkg) }) : null,
     pkg.location ? button('Copy path', { iconName: 'copy', onClick: () => copyText(pkg.location) }) : null,
     pkg.source === 'winget' ? busy(button(pkg.pinned ? 'Unpin' : 'Pin', { iconName: 'pin', disabled: actions.busy(), onClick: () => actions.pin(pkg, !pkg.pinned) })) : null);

@@ -134,6 +134,19 @@ kbd {
 .danger-hover:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); }
 .btn.busy .icon svg { animation: spin 0.9s linear infinite; }
 
+.update-state {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 36px; min-width: 96px; padding: 0 14px;
+  font: 500 13px var(--font-sans); white-space: nowrap;
+  color: var(--muted);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+}
+.update-state.small { min-height: 30px; min-width: 84px; padding: 0 10px; font-size: 12px; gap: 6px; }
+.update-state.running { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.update-state.succeeded { color: var(--accent); border-color: transparent; }
+.update-state.failed { color: var(--danger); border-color: transparent; }
+.update-state.queued { border-style: dashed; }
+
 /* Shell */
 .shell {
   display: grid;
