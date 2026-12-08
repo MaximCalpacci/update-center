@@ -52,7 +52,8 @@ public class HistoryAndOptionsTests
     [Theory]
     [InlineData(0, true)]
     [InlineData(4, true)]
-    [InlineData(0.01, true)]
+    [InlineData(0.25, true)]
+    [InlineData(0.01, false)]
     [InlineData(720, true)]
     [InlineData(-1, false)]
     [InlineData(0.001, false)]
@@ -88,6 +89,8 @@ public class HistoryAndOptionsTests
         Assert.NotNull(PackageInsights.ProtectedReason("winget", Winget($"Microsoft.DotNet.Runtime.{major}")));
         Assert.NotNull(PackageInsights.ProtectedReason("winget", Winget($"Microsoft.DotNet.SDK.{major}")));
         Assert.NotNull(PackageInsights.ProtectedReason("winget", Winget("Microsoft.AppInstaller")));
+        Assert.NotNull(PackageInsights.ProtectedReason("winget", Winget("OpenJS.NodeJS.LTS")));
+        Assert.NotNull(PackageInsights.ProtectedReason("winget", Winget("astral-sh.uv")));
         Assert.NotNull(PackageInsights.ProtectedReason("npm", new PackageInfo("npm", "npm", "npm", "1", "1", false)));
         Assert.NotNull(PackageInsights.ProtectedReason("winget", Winget("Some.App", AppContext.BaseDirectory)));
         Assert.Null(PackageInsights.ProtectedReason("winget", Winget($"Microsoft.DotNet.Runtime.{major - 4}")));

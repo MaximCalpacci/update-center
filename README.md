@@ -12,7 +12,7 @@ A local web page that lists what's installed through winget, npm (global), pipx,
 - A background check for updates. The tab title and icon show how many updates are waiting.
 - Ctrl+K opens a command palette; `/` jumps to search. Dark and light themes.
 
-Some packages can't be deleted from the page because Update Center needs them: the .NET runtime it runs on, winget's App Installer and npm itself.
+Some packages can't be deleted from the page because Update Center needs them: the .NET runtime it runs on, winget's App Installer, npm itself, and the winget packages for Node.js and uv (which the npm and uv sources need). Python is not protected because several versions are often installed side by side.
 
 "Used by" for winget needs `winget show` for every installed package. That index is built in the background after start-up, so the panel can say "still indexing" for the first minute.
 
@@ -22,7 +22,7 @@ Some packages can't be deleted from the page because Update Center needs them: t
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `BackgroundCheck:IntervalHours` | `4` | How often to check for updates in the background. `0` turns it off. Allowed: 0, or 0.01 to 720. Any other value stops the app at start-up with an error. |
+| `BackgroundCheck:IntervalHours` | `4` | How often to check for updates in the background. `0` turns it off. Allowed: 0, or 0.25 to 720. Any other value stops the app at start-up with an error. |
 
 ## Run
 

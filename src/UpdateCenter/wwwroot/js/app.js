@@ -92,7 +92,7 @@ function renderSidebar() {
 
 function renderStats() {
   const packages = allPackages();
-  const updates = packages.filter(p => p.updateAvailable).length;
+  const updates = packages.filter(p => p.updateAvailable && !p.pinned).length;
   const pinned = packages.filter(p => p.pinned).length;
   const errors = state.results.filter(r => r.error);
   const card = (label, value, sub, iconName, tone = '') => h('div', { class: `stat ${tone}` },
@@ -294,7 +294,7 @@ async function uninstall(p) {
     title: `Delete ${p.name}?`,
     danger: true,
     body: h('div', {},
-      h('p', {}, 'This runs ', h('code', { text: `${p.source} uninstall` }), ` for ${p.name} ${p.installed}. Apps that depend on it may stop working.`),
+      h('p', {}, 'This runs ', h('code', { text: `${p.source} uninstall` }), ` for ${p.name} ${p.installed}.${p.source === 'winget' ? ' Apps that depend on it may stop working.' : ''}`),
       p.location ? h('div', { class: 'path-box' }, h('code', { class: 'mono', text: p.location })) : null,
       runningNotice(running, 'uninstall')),
     confirmText: 'Delete',
@@ -362,7 +362,7 @@ function toggleTheme() {
 }
 
 let lastBadge = -1;
-function updateBadge(count = allPackages().filter(p => p.updateAvailable).length) {
+function updateBadge(count = allPackages().filter(p => p.updateAvailable && !p.pinned).length) {
   document.title = count ? `(${count}) Update Center` : 'Update Center';
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
@@ -449,7 +449,10 @@ initDrawer({
   history: () => loadHistory(false),
   onClose: () => render(),
 });
-jobs.onChange(render);
+jobs.onChange(() => {
+  render();
+  for (const b of document.querySelectorAll('#drawer [data-busy]')) b.disabled = jobs.running;
+});
 jobs.onIdle = async () => {
   await Promise.all([loadPackages(false), loadHistory(true)]);
   if (state.view === 'history') render();

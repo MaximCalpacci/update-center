@@ -60,10 +60,10 @@ function summary(pkg, details) {
     pkg.updateAvailable ? h('div', {}, h('div', { class: 'label', text: 'Latest' }), h('div', { class: 'mono big accent', text: pkg.latest })) : h('span', { class: 'pill ok' }, icon('check'), 'Up to date'));
 
   const buttons = h('div', { class: 'drawer-actions' },
-    pkg.updateAvailable ? button('Update', { iconName: 'update', kind: 'btn-primary', disabled: actions.busy(), onClick: () => actions.update(pkg) }) : null,
+    pkg.updateAvailable ? busy(button('Update', { iconName: 'update', kind: 'btn-primary', disabled: actions.busy(), onClick: () => actions.update(pkg) })) : null,
     pkg.location ? button('Open folder', { iconName: 'folder', onClick: () => actions.openFolder(pkg) }) : null,
     pkg.location ? button('Copy path', { iconName: 'copy', onClick: () => copyText(pkg.location) }) : null,
-    pkg.source === 'winget' ? button(pkg.pinned ? 'Unpin' : 'Pin', { iconName: 'pin', disabled: actions.busy(), onClick: () => actions.pin(pkg, !pkg.pinned) }) : null);
+    pkg.source === 'winget' ? busy(button(pkg.pinned ? 'Unpin' : 'Pin', { iconName: 'pin', disabled: actions.busy(), onClick: () => actions.pin(pkg, !pkg.pinned) })) : null);
 
   const badges = h('div', { class: 'badges' },
     pkg.pinned ? h('span', { class: 'pill pin' }, icon('pin'), 'Pinned') : null,
@@ -71,6 +71,11 @@ function summary(pkg, details) {
     details?.protectedReason ? h('span', { class: 'pill info' }, icon('shield'), 'Protected') : null);
 
   return [versions, badges, buttons];
+}
+
+function busy(node) {
+  node.dataset.busy = '1';
+  return node;
 }
 
 function loadingSection() {
@@ -100,6 +105,11 @@ function packageChips(source, ids, emptyText) {
   }));
 }
 
+function plainChips(ids, emptyText) {
+  if (!ids?.length) return h('p', { class: 'muted', text: emptyText });
+  return h('div', { class: 'chips' }, ids.map(id => h('span', { class: 'chip', text: id })));
+}
+
 function sections(pkg, details, history) {
   const meta = details.metadata ?? {};
   const pathState = details.onPath === true ? h('span', { class: 'pill ok' }, icon('check'), 'On PATH')
@@ -123,22 +133,24 @@ function sections(pkg, details, history) {
       fact('Release notes', meta.releaseNotesUrl ? link(meta.releaseNotesUrl, 'View changelog') : null)),
     !meta.description && !meta.publisher && !meta.license && !meta.homepage ? h('p', { class: 'muted', text: 'No metadata found.' }) : null);
 
+  const shared = pkg.source === 'winget';
   const usage = section('Usage',
     h('h4', { text: 'Commands it provides' }),
     details.commands?.length
       ? h('div', { class: 'chips' }, details.commands.map(c => h('code', { class: 'chip mono', text: c })))
       : h('p', { class: 'muted', text: 'None reported.' }),
-    h('h4', { text: 'Depends on' }),
-    packageChips(pkg.source, meta.dependencies, 'No dependencies.'),
-    h('h4', { text: `Used by (installed ${SOURCE_LABELS[pkg.source] ?? pkg.source} packages)` }),
-    details.usedByComplete
+    h('h4', { text: shared ? 'Depends on' : 'Declared dependencies' }),
+    shared ? null : h('p', { class: 'muted small', text: 'Bundled inside this package, not separate installs.' }),
+    shared ? packageChips(pkg.source, meta.dependencies, 'No dependencies.') : plainChips(meta.dependencies, 'No dependencies.'),
+    shared ? h('h4', { text: 'Used by installed winget packages' }) : null,
+    !shared ? null : details.usedByComplete
       ? packageChips(pkg.source, details.usedBy, 'Nothing installed depends on it.')
       : h('p', { class: 'muted' }, icon('loader', 'spin'), ' Still indexing dependencies, open this panel again in a moment.'),
     h('h4', { text: 'Running now' }),
     details.running?.length
       ? h('ul', { class: 'process-list' }, details.running.map(p =>
         h('li', {}, icon('activity'), h('span', { class: 'mono', text: `${p.name}` }), h('span', { class: 'muted mono small', text: `PID ${p.pid}` }))))
-      : h('p', { class: 'muted', text: details.location ? 'Not running.' : 'Unknown, no folder reported.' }));
+      : h('p', { class: 'muted', text: pkg.source === 'npm' ? 'Not tracked: npm tools run as node.exe.' : details.location ? 'Not running.' : 'Unknown, no folder reported.' }));
 
   const mine = history.filter(e => e.source === pkg.source && e.packageId?.toLowerCase() === pkg.id.toLowerCase()).slice(0, 8);
   const past = section('History',
@@ -155,7 +167,7 @@ function sections(pkg, details, history) {
       ? h('div', { class: 'callout info' }, icon('shield'), h('span', { text: `Delete is disabled. ${details.protectedReason}` }))
       : h('div', { class: 'danger-row' },
         h('div', {}, h('strong', { text: 'Delete this package' }), h('p', { class: 'muted small', text: `Runs the ${pkg.source} uninstall command.` })),
-        button('Delete', { iconName: 'trash', kind: 'btn-danger', disabled: actions.busy(), onClick: () => actions.uninstall(pkg) })));
+        busy(button('Delete', { iconName: 'trash', kind: 'btn-danger', disabled: actions.busy(), onClick: () => actions.uninstall(pkg) }))));
 
   return [location, about, usage, past, danger];
 }

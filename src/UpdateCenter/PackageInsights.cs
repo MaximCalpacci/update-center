@@ -10,7 +10,8 @@ public sealed class PackageInsights
 {
     private const int MaxFilesForSize = 200_000;
 
-    private static readonly string[] SelfCritical = ["winget/Microsoft.AppInstaller", "npm/npm"];
+    private static readonly string[] SelfCritical = ["winget/Microsoft.AppInstaller", "winget/astral-sh.uv", "npm/npm"];
+    private static readonly string[] SelfCriticalPrefixes = ["winget/OpenJS.NodeJS"];
 
     private readonly PackageCatalog _catalog;
     private readonly ILogger<PackageInsights> _logger;
@@ -29,7 +30,7 @@ public sealed class PackageInsights
     {
         var metadata = MetadataAsync(source, package);
         var index = DependencyIndex(source);
-        var size = Task.Run(() => SizeOf(package.Location), ct);
+        var size = Task.Run(() => SizeOf(package.Location, package.Installed), ct);
         var running = Task.Run(() => RunningFrom(package.Location), ct);
 
         await Task.WhenAny(index, Task.Delay(TimeSpan.FromSeconds(3), ct));
@@ -72,7 +73,9 @@ public sealed class PackageInsights
 
     public static string? ProtectedReason(string source, PackageInfo package)
     {
-        if (SelfCritical.Contains($"{source}/{package.Id}", StringComparer.OrdinalIgnoreCase))
+        var key = $"{source}/{package.Id}";
+        if (SelfCritical.Contains(key, StringComparer.OrdinalIgnoreCase)
+            || SelfCriticalPrefixes.Any(p => key.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
         {
             return $"Update Center uses {package.Name} to manage {source} packages.";
         }
@@ -177,20 +180,20 @@ public sealed class PackageInsights
         return index;
     }
 
-    private long? SizeOf(string? location)
+    private long? SizeOf(string? location, string version)
     {
         if (string.IsNullOrWhiteSpace(location) || IsTooBroad(location) || !Directory.Exists(location))
         {
             return null;
         }
-        return _sizes.GetOrAdd(location, path =>
+        return _sizes.GetOrAdd($"{location}|{version}", _ =>
         {
             try
             {
                 var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
                 long total = 0;
                 var count = 0;
-                foreach (var file in new DirectoryInfo(path).EnumerateFiles("*", options))
+                foreach (var file in new DirectoryInfo(location).EnumerateFiles("*", options))
                 {
                     total += file.Length;
                     if (++count > MaxFilesForSize)

@@ -60,7 +60,7 @@ app.MapGet("/api/status", (PackageCatalog catalog, UpdateJobQueue queue) =>
     return new
     {
         loaded = catalog.IsLoaded,
-        updates = results.Sum(r => r.Packages.Count(p => p.UpdateAvailable)),
+        updates = results.Sum(r => r.Packages.Count(p => p.UpdateAvailable && !p.Pinned)),
         checkedAt = loaded.Count == 0 ? (DateTimeOffset?)null : loaded.Min(r => r.CheckedAt),
         busy = queue.IsBusy,
     };
