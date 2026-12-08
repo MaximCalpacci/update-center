@@ -12,6 +12,7 @@ export const jobs = {
   get pending() { return queue.length; },
   onChange(listener) { listeners.add(listener); },
   onIdle: () => {},
+  onJobDone: async () => null,
   packageState(key) {
     if (current?.packages.has(key)) return 'running';
     if (queue.some(j => j.packages.has(key))) return 'queued';
@@ -32,11 +33,12 @@ export async function enqueue(path, body, title, packagesFor = () => []) {
       toast('Nothing to update', 'info');
       return;
     }
-    list.forEach((job, i) => queue.push({
-      id: job.id,
-      title: list.length > 1 ? `${title} (${i + 1}/${list.length})` : title,
-      packages: new Set(packagesFor(job.source)),
-    }));
+    if (!jobs.running) finished.clear();
+    list.forEach((job, i) => {
+      const packages = new Set(packagesFor(job.source));
+      for (const key of packages) finished.delete(key);
+      queue.push({ id: job.id, title: list.length > 1 ? `${title} (${i + 1}/${list.length})` : title, packages });
+    });
     setOpen(true);
     if (!current) drain();
     else changed();
@@ -51,15 +53,14 @@ async function drain() {
     current = queue.shift();
     changed();
     const done = await follow(current);
-    for (const key of current.packages) finished.set(key, done.state === 'succeeded' ? 'succeeded' : 'failed');
+    const results = await jobs.onJobDone(current).catch(() => null);
+    for (const key of current.packages) finished.set(key, results?.get(key) ?? (done.state === 'succeeded' ? 'succeeded' : 'failed'));
     toast(done.state === 'succeeded' ? `${current.title}: done` : `${current.title}: failed (exit code ${done.exitCode})`,
       done.state === 'succeeded' ? 'success' : 'error');
   }
   current = null;
   changed();
   await jobs.onIdle();
-  finished.clear();
-  changed();
 }
 
 function follow(job) {

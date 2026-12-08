@@ -30,8 +30,10 @@ async function loadPackages(refresh) {
     state.results = await api(`/api/packages${refresh ? '?refresh=true' : ''}`);
     state.checkedAt = oldestCheck();
     if (refresh) toast('Package list refreshed', 'success');
+    return true;
   } catch (e) {
     toast(e.message, 'error');
+    return false;
   } finally {
     state.loading = false;
     $('refresh').classList.remove('busy');
@@ -164,17 +166,21 @@ const UPDATE_STATES = {
   running: ['loader', 'Updating', 'spin'],
   queued: ['clock', 'Queued', ''],
   succeeded: ['check', 'Updated', ''],
-  failed: ['alert', 'Failed', ''],
 };
+
+const hasUpdateControl = p => p.updateAvailable || jobs.packageState(packageKey(p)) !== null;
 
 function updateControl(p, { small = true } = {}) {
   const status = jobs.packageState(packageKey(p));
+  if (status === 'failed') {
+    return button('Retry', { iconName: 'alert', kind: 'btn-danger', small, title: `Updating ${p.name} failed. Retry`, disabled: jobs.running, onClick: e => { e.stopPropagation(); updateOne(p); } });
+  }
   if (status) {
     const [iconName, label, iconClass] = UPDATE_STATES[status];
-    return h('span', { class: `update-state ${status} ${small ? 'small' : ''}`, role: 'status', title: `${label} ${p.name}` },
+    return h('span', { class: `update-state ${status} ${small ? 'small' : ''}`, title: `${label} ${p.name}` },
       icon(iconName, iconClass), h('span', { text: label }));
   }
-  return button('Update', { iconName: 'update', kind: 'btn-primary', small, disabled: jobs.running, onClick: e => { e.stopPropagation(); updateOne(p); } });
+  return button('Update',{ iconName: 'update', kind: 'btn-primary', small, disabled: jobs.running, onClick: e => { e.stopPropagation(); updateOne(p); } });
 }
 
 function deleteButton(p) {
@@ -216,7 +222,7 @@ function renderTable(groups) {
         ? h('span', { class: 'location mono', title: p.location }, h('span', { text: shortPath(p.location) }),
           button('', { iconName: 'copy', kind: 'btn-ghost', small: true, title: 'Copy path', onClick: e => { e.stopPropagation(); copyText(p.location); } }))
         : h('span', { class: 'muted small', text: '—' })),
-      h('td', { class: 'col-actions' }, h('div', { class: 'row-actions' }, p.updateAvailable ? updateControl(p) : null, deleteButton(p)))));
+      h('td', { class: 'col-actions' }, h('div', { class: 'row-actions' }, hasUpdateControl(p) ? updateControl(p) : null, deleteButton(p)))));
     }
   }
   table.append(body);
@@ -238,7 +244,7 @@ function renderCards(groups) {
     h('span', { text: p.installed }),
     p.updateAvailable ? [icon('arrow', 'muted'), h('span', { class: 'newer', text: p.latest })] : h('span', { class: 'pill ok xs' }, icon('check'), 'current')),
   h('div', { class: 'card-location mono muted', title: p.location ?? '', text: p.location ? shortPath(p.location) : 'No folder reported' }),
-  h('div', { class: 'card-actions' }, p.updateAvailable ? updateControl(p) : null, deleteButton(p)))));
+  h('div', { class: 'card-actions' }, hasUpdateControl(p) ? updateControl(p) : null, deleteButton(p)))));
 }
 
 function renderHistory() {
@@ -473,8 +479,15 @@ jobs.onChange(() => {
   const p = slot && source ? findPackage(source, rest.join('/')) : null;
   if (p) slot.replaceChildren(updateControl(p, { small: false }));
 });
+jobs.onJobDone = async job => {
+  if (!await loadPackages(false)) return null;
+  return new Map([...job.packages].map(key => {
+    const [source, ...rest] = key.split('/');
+    return [key, findPackage(source, rest.join('/'))?.updateAvailable ? 'failed' : 'succeeded'];
+  }));
+};
 jobs.onIdle = async () => {
-  await Promise.all([loadPackages(false), loadHistory(true)]);
+  await loadHistory(true);
   if (state.view === 'history') render();
   const key = drawerKey();
   if (key) {
