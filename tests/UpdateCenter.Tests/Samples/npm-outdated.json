@@ -1,0 +1,23 @@
+﻿{
+  "ai-factory": {
+    "current": "2.19.0",
+    "wanted": "2.23.0",
+    "latest": "2.23.0",
+    "dependent": "global",
+    "location": "C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\ai-factory"
+  },
+  "graphql": {
+    "current": "16.10.0",
+    "wanted": "17.1.0",
+    "latest": "17.1.0",
+    "dependent": "global",
+    "location": "C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\graphql"
+  },
+  "npm": {
+    "current": "11.18.0",
+    "wanted": "11.21.3",
+    "latest": "11.21.3",
+    "dependent": "global",
+    "location": "C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\npm"
+  }
+}

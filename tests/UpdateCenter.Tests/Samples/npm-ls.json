@@ -1,0 +1,25 @@
+﻿{
+  "name": "npm",
+  "dependencies": {
+    "@graphql-cli/introspect": {
+      "version": "2.1.0",
+      "overridden": false
+    },
+    "ai-factory": {
+      "version": "2.19.0",
+      "overridden": false
+    },
+    "graphql-cli": {
+      "version": "4.1.0",
+      "overridden": false
+    },
+    "graphql": {
+      "version": "16.10.0",
+      "overridden": false
+    },
+    "npm": {
+      "version": "11.18.0",
+      "overridden": false
+    }
+  }
+}

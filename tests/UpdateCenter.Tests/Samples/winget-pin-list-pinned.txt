@@ -1,0 +1,4 @@
+Name    Id                 Version Source Pin type Pinned version
+-----------------------------------------------------------------
+Helm    Helm.Helm          3.22.2  winget Gating   3.*
+kubectl Kubernetes.kubectl 1.36.4  winget Pinning
