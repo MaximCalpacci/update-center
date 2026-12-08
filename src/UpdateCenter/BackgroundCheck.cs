@@ -10,7 +10,7 @@ public sealed class BackgroundCheckOptions
 
 public sealed class BackgroundCheckOptionsValidator : IValidateOptions<BackgroundCheckOptions>
 {
-    public const double MinHours = 0.01;
+    public const double MinHours = 0.25;
     public const double MaxHours = 720;
 
     public ValidateOptionsResult Validate(string? name, BackgroundCheckOptions options) =>
@@ -29,8 +29,15 @@ public sealed class BackgroundCheck(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await catalog.GetAsync(false, stoppingToken);
-        insights.WarmUp();
+        try
+        {
+            await catalog.GetAsync(false, stoppingToken);
+            insights.WarmUp();
+        }
+        catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "First package load failed");
+        }
 
         var hours = options.Value.IntervalHours;
         if (hours == 0)
@@ -46,8 +53,15 @@ public sealed class BackgroundCheck(
                 continue;
             }
             logger.LogInformation("Background check for updates");
-            await catalog.GetAsync(true, stoppingToken);
-            insights.WarmUp();
+            try
+            {
+                await catalog.GetAsync(true, stoppingToken);
+                insights.WarmUp();
+            }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Background check failed");
+            }
         }
     }
 }

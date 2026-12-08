@@ -43,7 +43,7 @@ public sealed class PackageCatalog(IEnumerable<IPackageSource> sources, ILogger<
             var packages = await source.ListAsync(ct);
             _results[source.Name] = new SourceResult(source.Name, packages.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList(), null, DateTimeOffset.Now);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Listing {Source} failed", source.Name);
             _results[source.Name] = new SourceResult(source.Name, [], ex is System.ComponentModel.Win32Exception

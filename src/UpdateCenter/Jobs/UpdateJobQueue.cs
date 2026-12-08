@@ -98,7 +98,15 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, HistoryStore history,
             }
 
             job.Append("refreshing package list...");
-            await catalog.RefreshAsync(job.Source, stoppingToken);
+            try
+            {
+                await catalog.RefreshAsync(job.Source, stoppingToken);
+            }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Refresh after {Title} failed", job.Title);
+                job.Append($"could not refresh the list: {ex.Message}");
+            }
             Record(job, exitCode);
             job.Finish(exitCode);
         }
