@@ -3,6 +3,7 @@ import { icon } from './icons.js';
 
 const queue = [];
 const listeners = new Set();
+const finished = new Map();
 let current = null;
 
 export const jobs = {
@@ -11,6 +12,11 @@ export const jobs = {
   get pending() { return queue.length; },
   onChange(listener) { listeners.add(listener); },
   onIdle: () => {},
+  packageState(key) {
+    if (current?.packages.has(key)) return 'running';
+    if (queue.some(j => j.packages.has(key))) return 'queued';
+    return finished.get(key) ?? null;
+  },
 };
 
 function changed() {
@@ -18,15 +24,19 @@ function changed() {
   renderStatus();
 }
 
-export async function enqueue(path, body, title) {
+export async function enqueue(path, body, title, packagesFor = () => []) {
   try {
     const data = await api(path, body);
-    const ids = data.jobIds ?? [data.jobId];
-    if (ids.length === 0) {
+    const list = data.jobs ?? [{ id: data.jobId, source: body.source }];
+    if (list.length === 0) {
       toast('Nothing to update', 'info');
       return;
     }
-    ids.forEach((id, i) => queue.push({ id, title: ids.length > 1 ? `${title} (${i + 1}/${ids.length})` : title }));
+    list.forEach((job, i) => queue.push({
+      id: job.id,
+      title: list.length > 1 ? `${title} (${i + 1}/${list.length})` : title,
+      packages: new Set(packagesFor(job.source)),
+    }));
     setOpen(true);
     if (!current) drain();
     else changed();
@@ -41,12 +51,15 @@ async function drain() {
     current = queue.shift();
     changed();
     const done = await follow(current);
+    for (const key of current.packages) finished.set(key, done.state === 'succeeded' ? 'succeeded' : 'failed');
     toast(done.state === 'succeeded' ? `${current.title}: done` : `${current.title}: failed (exit code ${done.exitCode})`,
       done.state === 'succeeded' ? 'success' : 'error');
   }
   current = null;
   changed();
   await jobs.onIdle();
+  finished.clear();
+  changed();
 }
 
 function follow(job) {

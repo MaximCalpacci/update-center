@@ -102,9 +102,9 @@ app.MapPost("/api/update-all", (UpdateAllRequest request, PackageCatalog catalog
         .Where(s => catalog.Packages(s.Name).Any(p => p.UpdateAvailable))
         .Select(s => queue.Enqueue(new JobRequest("update-all", s.Name, $"Update all {s.Name} packages",
             s.UpdateAllCommands(catalog.Packages(s.Name)))))
-        .Select(j => j.Id)
+        .Select(j => new { id = j.Id, source = j.Source })
         .ToList();
-    return Results.Ok(new { jobIds = jobs });
+    return Results.Ok(new { jobs });
 });
 
 app.MapPost("/api/uninstall", (PackageRequest request, PackageCatalog catalog, UpdateJobQueue queue) =>

@@ -158,8 +158,23 @@ function renderContent() {
   content.replaceChildren(state.layout === 'cards' ? renderCards(groups) : renderTable(groups));
 }
 
-function updateButton(p) {
-  return button('Update', { iconName: 'update', kind: 'btn-primary', small: true, disabled: jobs.running, onClick: e => { e.stopPropagation(); updateOne(p); } });
+const packageKey = p => `${p.source}/${p.id}`;
+
+const UPDATE_STATES = {
+  running: ['loader', 'Updating', 'spin'],
+  queued: ['clock', 'Queued', ''],
+  succeeded: ['check', 'Updated', ''],
+  failed: ['alert', 'Failed', ''],
+};
+
+function updateControl(p, { small = true } = {}) {
+  const status = jobs.packageState(packageKey(p));
+  if (status) {
+    const [iconName, label, iconClass] = UPDATE_STATES[status];
+    return h('span', { class: `update-state ${status} ${small ? 'small' : ''}`, role: 'status', title: `${label} ${p.name}` },
+      icon(iconName, iconClass), h('span', { text: label }));
+  }
+  return button('Update', { iconName: 'update', kind: 'btn-primary', small, disabled: jobs.running, onClick: e => { e.stopPropagation(); updateOne(p); } });
 }
 
 function deleteButton(p) {
@@ -201,7 +216,7 @@ function renderTable(groups) {
         ? h('span', { class: 'location mono', title: p.location }, h('span', { text: shortPath(p.location) }),
           button('', { iconName: 'copy', kind: 'btn-ghost', small: true, title: 'Copy path', onClick: e => { e.stopPropagation(); copyText(p.location); } }))
         : h('span', { class: 'muted small', text: '—' })),
-      h('td', { class: 'col-actions' }, h('div', { class: 'row-actions' }, p.updateAvailable ? updateButton(p) : null, deleteButton(p)))));
+      h('td', { class: 'col-actions' }, h('div', { class: 'row-actions' }, p.updateAvailable ? updateControl(p) : null, deleteButton(p)))));
     }
   }
   table.append(body);
@@ -223,7 +238,7 @@ function renderCards(groups) {
     h('span', { text: p.installed }),
     p.updateAvailable ? [icon('arrow', 'muted'), h('span', { class: 'newer', text: p.latest })] : h('span', { class: 'pill ok xs' }, icon('check'), 'current')),
   h('div', { class: 'card-location mono muted', title: p.location ?? '', text: p.location ? shortPath(p.location) : 'No folder reported' }),
-  h('div', { class: 'card-actions' }, p.updateAvailable ? updateButton(p) : null, deleteButton(p)))));
+  h('div', { class: 'card-actions' }, p.updateAvailable ? updateControl(p) : null, deleteButton(p)))));
 }
 
 function renderHistory() {
@@ -270,7 +285,7 @@ async function updateOne(p) {
     });
     if (!ok) return;
   }
-  enqueue('/api/update', { source: p.source, id: p.id }, `Update ${p.name}`);
+  enqueue('/api/update', { source: p.source, id: p.id }, `Update ${p.name}`, () => [packageKey(p)]);
 }
 
 async function updateAll(source) {
@@ -285,7 +300,8 @@ async function updateAll(source) {
       p.pinned ? h('span', { class: 'pill pin xs', title: 'winget skips pinned packages' }, 'skipped, pinned') : null))),
     confirmText: 'Update all',
   });
-  if (ok) enqueue('/api/update-all', { source: source ?? null }, source ? `Update all ${source}` : 'Update all');
+  if (ok) enqueue('/api/update-all', { source: source ?? null }, source ? `Update all ${source}` : 'Update all',
+    jobSource => updates.filter(p => p.source === jobSource && !p.pinned).map(packageKey));
 }
 
 async function uninstall(p) {
@@ -441,7 +457,7 @@ initShell();
 initConsole();
 initDrawer({
   busy: () => jobs.running,
-  update: updateOne,
+  updateControl: p => updateControl(p, { small: false }),
   uninstall,
   pin,
   openFolder,
@@ -452,6 +468,10 @@ initDrawer({
 jobs.onChange(() => {
   render();
   for (const b of document.querySelectorAll('#drawer [data-busy]')) b.disabled = jobs.running;
+  const slot = document.querySelector('#drawer [data-update-slot]');
+  const [source, ...rest] = drawerKey()?.split('/') ?? [];
+  const p = slot && source ? findPackage(source, rest.join('/')) : null;
+  if (p) slot.replaceChildren(updateControl(p, { small: false }));
 });
 jobs.onIdle = async () => {
   await Promise.all([loadPackages(false), loadHistory(true)]);
