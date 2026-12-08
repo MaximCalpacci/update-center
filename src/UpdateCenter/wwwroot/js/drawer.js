@@ -57,7 +57,9 @@ function summary(pkg, details) {
   const versions = h('div', { class: 'version-block' },
     h('div', {}, h('div', { class: 'label', text: 'Installed' }), h('div', { class: 'mono big', text: pkg.installed || '—' })),
     pkg.updateAvailable ? icon('arrow', 'muted') : null,
-    pkg.updateAvailable ? h('div', {}, h('div', { class: 'label', text: 'Latest' }), h('div', { class: 'mono big accent', text: pkg.latest })) : h('span', { class: 'pill ok' }, icon('check'), 'Up to date'));
+    pkg.updateAvailable ? h('div', {}, h('div', { class: 'label', text: 'Latest' }), h('div', { class: 'mono big accent', text: pkg.latest }))
+      : pkg.latest ? h('span', { class: 'pill ok' }, icon('check'), 'Up to date')
+      : h('span', { class: 'pill', title: pkg.source === 'drivers' ? 'Windows Update offers nothing newer. The vendor site may have a newer version.' : 'The latest version could not be checked.' }, icon('info'), pkg.source === 'drivers' ? 'No update offered' : 'Latest unknown'));
 
   const buttons = h('div', { class: 'drawer-actions' },
     pkg.updateAvailable ? h('span', { class: 'update-slot', 'data-update-slot': '' }, actions.updateControl(pkg)) : null,
@@ -115,6 +117,8 @@ function sections(pkg, details, history) {
   const pathState = details.onPath === true ? h('span', { class: 'pill ok' }, icon('check'), 'On PATH')
     : details.onPath === false ? h('span', { class: 'pill' }, 'Not on PATH') : null;
 
+  if (pkg.source === 'drivers') return driverSections(pkg, details, history);
+
   const location = section('Location',
     details.location
       ? h('div', { class: 'path-box' }, h('code', { class: 'mono', text: details.location }),
@@ -152,8 +156,22 @@ function sections(pkg, details, history) {
         h('li', {}, icon('activity'), h('span', { class: 'mono', text: `${p.name}` }), h('span', { class: 'muted mono small', text: `PID ${p.pid}` }))))
       : h('p', { class: 'muted', text: pkg.source === 'npm' ? 'Not tracked: npm tools run as node.exe.' : details.location ? 'Not running.' : 'Unknown, no folder reported.' }));
 
+  return [location, about, usage, historySection(pkg, history), dangerSection(pkg, details)];
+}
+
+function driverSections(pkg, details, history) {
+  const meta = details.metadata ?? {};
+  const about = section('Driver',
+    meta.description ? h('p', { class: 'description', text: meta.description }) : null,
+    h('dl', { class: 'facts' },
+      fact('Provider', meta.publisher),
+      fact('Vendor download', meta.homepage ? link(meta.homepage, 'Check vendor site') : null)));
+  return [about, historySection(pkg, history), dangerSection(pkg, details)];
+}
+
+function historySection(pkg, history) {
   const mine = history.filter(e => e.source === pkg.source && e.packageId?.toLowerCase() === pkg.id.toLowerCase()).slice(0, 8);
-  const past = section('History',
+  return section('History',
     mine.length
       ? h('ul', { class: 'mini-history' }, mine.map(e => h('li', {},
         h('span', { class: `status-dot ${e.succeeded ? 'ok' : 'fail'}` }),
@@ -161,15 +179,15 @@ function sections(pkg, details, history) {
         e.fromVersion || e.toVersion ? h('span', { class: 'mono muted small', text: [e.fromVersion, e.toVersion].filter(Boolean).join(' → ') }) : null,
         h('span', { class: 'muted small push', text: dateTime(e.at) }))))
       : h('p', { class: 'muted', text: 'No changes made from Update Center yet.' }));
+}
 
-  const danger = section('Danger zone',
+function dangerSection(pkg, details) {
+  return section('Danger zone',
     details.protectedReason
       ? h('div', { class: 'callout info' }, icon('shield'), h('span', { text: `Delete is disabled. ${details.protectedReason}` }))
       : h('div', { class: 'danger-row' },
         h('div', {}, h('strong', { text: 'Delete this package' }), h('p', { class: 'muted small', text: `Runs the ${pkg.source} uninstall command.` })),
         busy(button('Delete', { iconName: 'trash', kind: 'btn-danger', disabled: actions.busy(), onClick: () => actions.uninstall(pkg) }))));
-
-  return [location, about, usage, past, danger];
 }
 
 export function actionLabel(action) {

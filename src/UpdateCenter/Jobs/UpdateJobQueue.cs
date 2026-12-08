@@ -119,7 +119,8 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, HistoryStore history,
             var (lines, _) = job.Snapshot(0);
             var request = job.Request;
             var after = request.PackageId is null ? null : catalog.FindPackage(request.Source, request.PackageId);
-            var toVersion = request.Action == "update" ? after?.Installed ?? request.ToVersion : request.ToVersion;
+            // A driver that waits for a restart still reports the old version, so trust the offered one.
+            var toVersion = request.Action == "update" && request.Source != "drivers" ? after?.Installed ?? request.ToVersion : request.ToVersion;
             history.Add(new HistoryEntry(DateTimeOffset.Now, request.Action, request.Source, request.PackageId, request.Title,
                 request.FromVersion, toVersion, exitCode == 0, exitCode, lines));
         }
