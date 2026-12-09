@@ -197,59 +197,8 @@ public class ParserTests
     }
 
     [Fact]
-    public void Drivers_match_windows_update_offers_to_installed_devices()
+    public void Tool_modules_cannot_be_deleted()
     {
-        var list = DriverSource.Parse(Sample("drivers-list.json"), Sample("drivers-offers.json"));
-        var packages = list.Packages;
-
-        Assert.Single(packages, p => p.Name == "AMD PCI");
-        var lan = Assert.Single(packages, p => p.Name == "Realtek PCIe 2.5GbE Family Controller");
-        Assert.Equal(("10.74.1128.2024", "10.76.1015.2025", true), (lan.Installed, lan.Latest, lan.UpdateAvailable));
-        Assert.Equal("3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b", lan.UpdateRef);
-
-        var gpu = Assert.Single(packages, p => p.Name == "NVIDIA GeForce GTX 1050 Ti");
-        Assert.False(gpu.UpdateAvailable);
-        Assert.Null(gpu.Latest);
-        Assert.Null(gpu.UpdateRef);
-        Assert.Equal("https://www.nvidia.com/en-us/drivers/", list.Details[gpu.Id].Homepage);
-        Assert.Equal("https://www.msi.com/Motherboard/MPG-B550-GAMING-CARBON-WIFI/support", list.Details[lan.Id].Homepage);
-        Assert.Contains("Driver date: 2024-11-28", list.Details[lan.Id].Description);
-
-        var bluetooth = Assert.Single(packages, p => p.Id == "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d");
-        Assert.Equal(("Intel(R) Wireless Bluetooth(R)", "23.100.0.4", true), (bluetooth.Name, bluetooth.Latest, bluetooth.UpdateAvailable));
-
-        var bios = Assert.Single(packages, p => p.Id == DriverSource.BiosId);
-        Assert.Equal(("1.40", "BIOS (MPG B550 GAMING CARBON WIFI)"), (bios.Installed, bios.Name));
-        Assert.False(bios.UpdateAvailable);
-        Assert.NotNull(DriverSource.ProtectedReason(bios));
-    }
-
-    [Fact]
-    public void Driver_offer_with_a_longer_hardware_id_still_matches_the_device()
-    {
-        var packages = DriverSource.Parse(Sample("drivers-list.json"), Sample("drivers-offers.json")).Packages;
-
-        var ethernet = Assert.Single(packages, p => p.Name == "Intel(R) Ethernet Controller I225-V");
-        Assert.Equal(("2.1.4.3", "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"), (ethernet.Latest, ethernet.UpdateRef));
-        Assert.DoesNotContain(packages, p => p.Id == "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d");
-    }
-
-    [Fact]
-    public void Driver_search_failure_keeps_devices_and_explains_it()
-    {
-        var list = DriverSource.Parse(Sample("drivers-list.json"), """{"offered":[],"searchError":"the search took longer than 3 minutes"}""");
-
-        Assert.All(list.Packages, p => Assert.False(p.UpdateAvailable));
-        var gpu = Assert.Single(list.Packages, p => p.Name == "NVIDIA GeForce GTX 1050 Ti");
-        Assert.Contains("Windows Update could not be checked: the search took longer", list.Details[gpu.Id].Description);
-        Assert.NotEmpty(DriverSource.Parse(Sample("drivers-list.json"), "").Packages);
-    }
-
-    [Fact]
-    public void Drivers_and_tool_modules_cannot_be_deleted()
-    {
-        var device = new PackageInfo("drivers", @"PCI\VEN_10EC&DEV_8125", "Realtek LAN", "1.0", null, false);
-        Assert.Equal("Roll drivers back in Device Manager.", PackageInsights.ProtectedReason("drivers", device));
         Assert.NotNull(PackageInsights.ProtectedReason("psmodule", new PackageInfo("psmodule", "PowerShellGet", "PowerShellGet", "2.2.5", "2.2.5", false)));
         Assert.Null(PackageInsights.ProtectedReason("psmodule", new PackageInfo("psmodule", "ImportExcel", "ImportExcel", "7.8.10", "7.8.10", false)));
     }
@@ -273,14 +222,6 @@ public class ParserTests
         Assert.Contains("msstore", source.UpdateCommand(app).Arguments);
         Assert.Contains("msstore", source.UninstallCommand(app).Arguments);
         Assert.Contains("msstore", Assert.Single(source.UpdateAllCommands([app])).Arguments);
-    }
-
-    [Fact]
-    public void Driver_vendor_page_falls_back_to_a_search_for_unknown_boards()
-    {
-        Assert.StartsWith("https://www.amd.com/", DriverSource.VendorPage("Advanced Micro Devices, Inc", null, null));
-        Assert.StartsWith("https://www.bing.com/search?q=", DriverSource.VendorPage("Realtek", "ASUSTeK COMPUTER INC.", "ROG STRIX B550-F GAMING"));
-        Assert.StartsWith("https://www.bing.com/search?q=Fortinet", DriverSource.VendorPage("Fortinet", null, null));
     }
 
     [Fact]

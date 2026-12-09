@@ -269,7 +269,6 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 [data-theme="light"] .src-rustup .icon, [data-theme="light"] .src-cargo .icon { color: #C2410C; }
 .src-pnpm .icon { color: #FB923C; }
 .src-psmodule .icon { color: #2DD4BF; }
-.src-drivers .icon { color: #F472B6; }
 [data-theme="light"] .src-pnpm .icon { color: #C2410C; }
 [data-theme="light"] .src-psmodule .icon { color: #0F766E; }
 [data-theme="light"] .src-pipx .icon { color: #A16207; }

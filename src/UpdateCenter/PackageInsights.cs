@@ -23,18 +23,7 @@ public sealed class PackageInsights
     {
         _catalog = catalog;
         _logger = logger;
-        catalog.SourceRefreshed += source =>
-        {
-            _dependencyIndex.TryRemove(source, out _);
-            if (source == "drivers")
-            {
-                // Driver details carry the Windows Update offer, which can change while the installed version stays the same.
-                foreach (var key in _metadata.Keys.Where(k => k.StartsWith("drivers/", StringComparison.OrdinalIgnoreCase)))
-                {
-                    _metadata.TryRemove(key, out _);
-                }
-            }
-        };
+        catalog.SourceRefreshed += source => _dependencyIndex.TryRemove(source, out _);
     }
 
     public async Task<PackageDetails> DetailsAsync(IPackageSource source, PackageInfo package, CancellationToken ct)
@@ -85,10 +74,6 @@ public sealed class PackageInsights
 
     public static string? ProtectedReason(string source, PackageInfo package)
     {
-        if (source == "drivers")
-        {
-            return DriverSource.ProtectedReason(package);
-        }
         if (source == "rustup" && RustupSource.ProtectedReason(package) is { } toolchain)
         {
             return toolchain;

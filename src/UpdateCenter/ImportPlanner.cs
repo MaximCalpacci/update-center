@@ -26,12 +26,12 @@ public static class ImportPlanner
     public const string Format = "update-center/1";
     public const int MaxPackages = 2000;
 
-    // Host names and folders stay out of the file; drivers belong to this PC's hardware.
+    // Host names and folders stay out of the file.
     public static ExportFile Export(IReadOnlyList<SourceResult> results, AppSettings settings, DateTimeOffset now)
     {
         var auto = settings.AutoUpdate.ToHashSet(StringComparer.OrdinalIgnoreCase);
         return new ExportFile(Format, now, results
-            .Where(r => r.Error is null && r.Source != "drivers")
+            .Where(r => r.Error is null)
             .SelectMany(r => r.Packages)
             .DistinctBy(p => (p.Source, p.Id.ToLowerInvariant()))
             .Select(p => new ExportedPackage(p.Source, p.Id, p.Name, p.Installed, p.Pinned, auto.Contains($"{p.Source}/{p.Id}")))
@@ -40,7 +40,7 @@ public static class ImportPlanner
 
     public static IReadOnlyList<ImportItem> Classify(IReadOnlyList<ExportedPackage> exported, IReadOnlyList<SourceResult> results)
     {
-        var loaded = results.Where(r => r.Error is null && r.Source != "drivers").ToDictionary(r => r.Source, StringComparer.OrdinalIgnoreCase);
+        var loaded = results.Where(r => r.Error is null).ToDictionary(r => r.Source, StringComparer.OrdinalIgnoreCase);
         return exported
             .DistinctBy(p => (p.Source.ToLowerInvariant(), p.Id.ToLowerInvariant()))
             .Select(p =>
@@ -70,7 +70,7 @@ public static class ImportPlanner
         var jobs = new List<ImportJob>();
         foreach (var group in choices.GroupBy(c => c.Source, StringComparer.OrdinalIgnoreCase))
         {
-            if (findSource(group.Key) is not { } source || source is DriverSource)
+            if (findSource(group.Key) is not { } source)
             {
                 continue;
             }

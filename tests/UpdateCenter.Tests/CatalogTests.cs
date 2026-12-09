@@ -33,7 +33,7 @@ public class CatalogTests
     {
         public string Name => "fixed";
         public Task<IReadOnlyList<PackageInfo>> ListAsync(CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<PackageInfo>>([new PackageInfo("fixed", "tool", "Tool", "1.0", "2.0", true, UpdateRef: "ref-1")]);
+            Task.FromResult<IReadOnlyList<PackageInfo>>([new PackageInfo("fixed", "tool", "Tool", "1.0", "2.0", true, Location: "tools-folder")]);
         public CommandSpec UpdateCommand(PackageInfo package) => throw new NotSupportedException();
         public IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages) => throw new NotSupportedException();
         public CommandSpec UninstallCommand(PackageInfo package) => throw new NotSupportedException();
@@ -55,7 +55,7 @@ public class CatalogTests
             Assert.False(restarted.IsLoaded);
             var package = Assert.Single(restarted.Packages("fixed"));
             Assert.Equal("2.0", package.Latest);
-            Assert.Equal("ref-1", package.UpdateRef);
+            Assert.Equal("tools-folder", package.Location);
         }
         finally
         {

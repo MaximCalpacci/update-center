@@ -73,7 +73,6 @@ public class InstallTests
     {
         Assert.Equal(["/d", "/c", "npm", "install", "-g", "typescript"], new NpmSource(new HttpClient()).InstallCommand("typescript", null).Arguments);
         Assert.DoesNotContain("--version", new DotnetToolSource(new HttpClient()).InstallCommand("dotnet-ef", null).Arguments);
-        Assert.Throws<NotSupportedException>(() => new DriverSource().InstallCommand("x", null));
     }
 
     [Theory]

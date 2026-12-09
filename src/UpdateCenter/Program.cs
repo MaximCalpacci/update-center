@@ -25,7 +25,6 @@ builder.Services.AddSingleton<IPackageSource, RustupSource>();
 builder.Services.AddSingleton<IPackageSource, CargoSource>();
 builder.Services.AddSingleton<IPackageSource, PnpmSource>();
 builder.Services.AddSingleton<IPackageSource, PowerShellModuleSource>();
-builder.Services.AddSingleton<IPackageSource, DriverSource>();
 builder.Services.AddSingleton(sp => new PackageCatalog(
     sp.GetServices<IPackageSource>(), sp.GetRequiredService<ILogger<PackageCatalog>>(), PackageCatalog.DefaultCachePath));
 builder.Services.AddSingleton<PackageInsights>();
@@ -98,10 +97,6 @@ app.MapPost("/api/update", (PackageRequest request, PackageCatalog catalog, Upda
     if (source is null || package is null)
     {
         return UnknownPackage(request.Source, request.Id);
-    }
-    if (!package.UpdateAvailable && source is DriverSource)
-    {
-        return Results.BadRequest(new { error = $"Windows Update offers no driver update for {package.Name}." });
     }
     var job = queue.Enqueue(new JobRequest("update", source.Name, $"Update {package.Name}", [source.UpdateCommand(package)],
         package.Id, package.Installed, package.Latest));
@@ -294,7 +289,7 @@ app.MapGet("/api/search", async (string source, string q, PackageCatalog catalog
 // The first POST that names a package not in the current list: the per-source id check stands in for that guarantee.
 app.MapPost("/api/install", (InstallRequest request, PackageCatalog catalog, UpdateJobQueue queue) =>
 {
-    if (catalog.FindSource(request.Source) is not { } source || source is DriverSource)
+    if (catalog.FindSource(request.Source) is not { } source)
     {
         return Results.BadRequest(new { error = $"Packages can't be installed from {request.Source}." });
     }
@@ -387,7 +382,7 @@ app.MapPost("/api/import", (ImportRequest request, PackageCatalog catalog, Updat
     var plan = ImportPlanner.Plan(request.Items, catalog.Snapshot(), catalog.FindSource, request.ExactVersions, request.RestorePins);
     if (request.RestoreAutoUpdate)
     {
-        var keys = request.Items.Where(i => i.AutoUpdate && PackageIds.IsValid(i.Source, i.Id) && i.Source != "drivers")
+        var keys = request.Items.Where(i => i.AutoUpdate && PackageIds.IsValid(i.Source, i.Id))
             .Select(i => $"{i.Source}/{i.Id}").ToList();
         if (keys.Count > 0)
         {

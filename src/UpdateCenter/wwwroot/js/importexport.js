@@ -104,7 +104,7 @@ async function reviewImport(items, fileName) {
 const key = item => `${item.source}/${item.id}`.toLowerCase();
 
 addSettingsSection(30, () => card('Export and import', 'download',
-  h('p', { class: 'muted', text: 'Save the list of installed packages to a JSON file, then import it on another PC or after a reinstall. The file has package names, versions, pins and automatic-update choices, but no folders or PC names. Drivers are left out.' }),
+  h('p', { class: 'muted', text: 'Save the list of installed packages to a JSON file, then import it on another PC or after a reinstall. The file has package names, versions, pins and automatic-update choices, but no folders or PC names.' }),
   h('div', { class: 'drawer-actions' },
     button('Export package list', { iconName: 'download', onClick: exportList }),
     button('Import…', { iconName: 'upload', onClick: importList }))));

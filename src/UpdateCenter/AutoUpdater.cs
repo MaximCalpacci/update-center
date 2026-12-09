@@ -29,8 +29,7 @@ public sealed class AutoUpdater
     public static string Key(PackageInfo package) => $"{package.Source}/{package.Id}";
 
     public static string? Refusal(string source, PackageInfo package) =>
-        source == "drivers" ? "Drivers are installed one at a time with administrator rights, so they can't update automatically."
-        : package.Pinned ? "Pinned packages stay on their version; unpin it first."
+        package.Pinned ? "Pinned packages stay on their version; unpin it first."
         : PackageInsights.ProtectedReason(source, package) is { } reason ? $"Update Center depends on it. {reason}"
         : null;
 

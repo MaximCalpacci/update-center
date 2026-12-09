@@ -1,6 +1,6 @@
 # Update Center
 
-A local web page that lists what's installed through winget, the Microsoft Store, npm and pnpm (global), pipx, uv tools, dotnet global tools and PowerShell modules, plus the PC's drivers, with the installed and latest version of each. You can update one package or all of them, or delete a package.
+A local web page that lists what's installed through winget, the Microsoft Store, npm and pnpm (global), pipx, uv tools, dotnet global tools and PowerShell modules, with the installed and latest version of each. You can update one package or all of them, or delete a package.
 
 ## What the page shows
 
@@ -60,7 +60,6 @@ Update Center needs Windows 10 (2004) or later and the .NET 10 Desktop runtime (
 | cargo | `cargo install --list` | crates.io API, `max_stable_version` (one request a second, cached for an hour) | `cargo install <name> --locked` | each outdated crate |
 | pnpm | `pnpm ls -g --depth=0 --json` | `pnpm outdated -g --format json` | `pnpm add -g <name>@latest` | each outdated package |
 | PowerShell | `Get-InstalledModule` | `Find-Module -Repository PSGallery`, one call for all modules | `Update-Module -Name <name> -Force` | each outdated module |
-| drivers | `Win32_PnPSignedDriver`, drivers not from Microsoft | driver updates Windows Update offers | `Scripts\drivers.ps1 -Install <update id>` | not offered |
 
 | Source | Folder | Delete | Details and dependencies |
 |---|---|---|---|
@@ -74,7 +73,6 @@ Update Center needs Windows 10 (2004) or later and the .NET 10 Desktop runtime (
 | cargo | none (`.cargo\bin` is shared) | `cargo uninstall <name>` | crates.io: description, homepage or repository, license |
 | pnpm | `path` from `pnpm ls` | `pnpm remove -g <name>` | the package's `package.json` |
 | PowerShell | `InstalledLocation` | `Uninstall-Module -Name <name> -AllVersions -Force` | `Get-InstalledModule` (description, author, project link) |
-| drivers | none | not offered | class, driver date, INF and hardware ID; link to the vendor's download page |
 
 The list is loaded once and kept in memory. Use Check now to check again. After a job finishes, the app lists that source again.
 
@@ -88,7 +86,7 @@ The list is loaded once and kept in memory. Use Check now to check again. After 
 
 ## Export and import
 
-- Settings → Export package list (or Ctrl+K) downloads `update-center-packages-<date>.json` (format `update-center/1`). It holds each package's source, id, name, version, pin and automatic-update choice. It has no folders or PC name, and leaves out drivers and sources that failed to load.
+- Settings → Export package list (or Ctrl+K) downloads `update-center-packages-<date>.json` (format `update-center/1`). It holds each package's source, id, name, version, pin and automatic-update choice. It has no folders or PC name, and leaves out sources that failed to load.
 - Import… reads such a file and shows every entry as not installed here, installed (same or another version), source not available on this PC, or not a valid id. Missing packages are selected. Options: install the exact versions from the file (default: latest), pin winget packages that were pinned, and turn on automatic updates where the file has them. Installed packages are never changed.
 - The import runs one job per source, like Update all, so one source failing doesn't stop the others. A file may hold at most 2,000 packages.
 
@@ -99,7 +97,7 @@ Install (top right, or "Install a package…" in Ctrl+K) searches winget, the Mi
 ## Automatic updates
 
 - Turn on "Update automatically" in a package's panel. After each background check, Update Center updates those packages by itself, one job at a time, recorded in History with an "auto" pill. Settings lists them and removes them.
-- A package is skipped while one of its programs is running, and tried again at the next check. Pinned packages, packages Update Center depends on, and drivers can't be turned on.
+- A package is skipped while one of its programs is running, and tried again at the next check. Pinned packages and packages Update Center depends on can't be turned on.
 - When the batch finishes, one notification names what was updated and what failed. A separate one appears when an update needs a restart to finish. Updates done automatically are left out of the "updates available" notification.
 
 ## Tools and PATH
@@ -127,14 +125,6 @@ Missing, duplicate and empty entries are preselected. Remove selected first save
 - When an installer can't replace a file because it is in use, it asks Windows to replace it at the next restart (`PendingFileRenameOperations` in the registry). The update then reports success, but the old file stays until a restart. Update Center reads that list and marks the package "restart needed". The Restart filter shows only those packages, and the job output says how many files are waiting.
 - The package's panel lists the waiting files. Finish now closes the gap without a restart: it moves each new file over the old one (or deletes it), under the package folder only. It needs administrator rights for folders under Program Files or Windows, and it is disabled while one of the package's programs is running.
 - Finish now does not edit the registry list. Windows skips an entry whose source file no longer exists, so the restart does nothing more for those files.
-
-## Drivers
-
-- Drivers are listed per device, from the drivers installed for this PC's hardware. Drivers that ship with Windows (provider Microsoft) are left out.
-- A newer version is known only when Windows Update offers one. Vendors (NVIDIA, AMD, Intel, Realtek, board makers) have no API for this, and their support sites block scripts, so other drivers show "No update offered" and a link to the vendor's download page. For onboard devices such as Realtek audio and LAN, the link goes to the motherboard's support page (MSI) or a web search for the board.
-- Installing a driver runs `Scripts\drivers.ps1`, which asks for administrator rights (UAC) and downloads and installs the update through the Windows Update API. Its output appears in the console, including whether a restart is needed.
-- There is no Update all for drivers, and drivers can't be deleted: roll back in Device Manager.
-- The BIOS version is shown for reference. Update Center never flashes firmware.
 
 ## PowerShell modules
 

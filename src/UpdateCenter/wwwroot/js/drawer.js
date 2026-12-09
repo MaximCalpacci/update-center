@@ -60,7 +60,7 @@ function summary(pkg, details) {
     pkg.updateAvailable ? icon('arrow', 'muted') : null,
     pkg.updateAvailable ? h('div', {}, h('div', { class: 'label', text: 'Latest' }), h('div', { class: 'mono big accent', text: pkg.latest }))
       : pkg.latest ? h('span', { class: 'pill ok' }, icon('check'), 'Up to date')
-      : h('span', { class: 'pill', title: pkg.source === 'drivers' ? 'Windows Update offers nothing newer. The vendor site may have a newer version.' : 'The latest version could not be checked.' }, icon('info'), pkg.source === 'drivers' ? 'No update offered' : 'Latest unknown'));
+      : h('span', { class: 'pill', title: 'The latest version could not be checked.' }, icon('info'), 'Latest unknown'));
 
   const buttons = h('div', { class: 'drawer-actions' },
     pkg.updateAvailable ? h('span', { class: 'update-slot', 'data-update-slot': '' }, actions.updateControl(pkg)) : null,
@@ -78,7 +78,7 @@ function summary(pkg, details) {
 }
 
 function autoUpdateControl(pkg, details) {
-  if (!details || details.protectedReason || pkg.pinned || pkg.source === 'drivers') return null;
+  if (!details || details.protectedReason || pkg.pinned) return null;
   const enabled = (currentSettings()?.autoUpdate ?? []).some(k => k.toLowerCase() === `${pkg.source}/${pkg.id}`.toLowerCase());
   return h('div', { class: 'auto-update' },
     switchControl('Update automatically', enabled, async on => {
@@ -133,8 +133,6 @@ function sections(pkg, details, history) {
   const meta = details.metadata ?? {};
   const pathState = details.onPath === true ? h('span', { class: 'pill ok' }, icon('check'), 'On PATH')
     : details.onPath === false ? h('span', { class: 'pill' }, 'Not on PATH') : null;
-
-  if (pkg.source === 'drivers') return driverSections(pkg, details, history);
 
   const location = section('Location',
     details.location
@@ -195,16 +193,6 @@ function pendingSection(pkg, details) {
 
 function shortName(path) {
   return path.split('\\').slice(-2).join('\\');
-}
-
-function driverSections(pkg, details, history) {
-  const meta = details.metadata ?? {};
-  const about = section('Driver',
-    meta.description ? h('p', { class: 'description', text: meta.description }) : null,
-    h('dl', { class: 'facts' },
-      fact('Provider', meta.publisher),
-      fact('Vendor download', meta.homepage ? link(meta.homepage, 'Check vendor site') : null)));
-  return [about, historySection(pkg, history), dangerSection(pkg, details)];
 }
 
 function historySection(pkg, history) {

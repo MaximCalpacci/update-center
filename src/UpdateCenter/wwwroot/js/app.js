@@ -1,4 +1,4 @@
-import { api, h, button, toast, relativeTime, dateTime, shortPath, copyText, clockFormat, setClockFormat, SOURCE_LABELS, canUpdateAll, canDelete } from './lib.js';
+import { api, h, button, toast, relativeTime, dateTime, shortPath, copyText, clockFormat, setClockFormat, SOURCE_LABELS } from './lib.js';
 import { icon } from './icons.js';
 import { jobs, enqueue, initConsole, toggleConsole } from './jobs.js';
 import { confirmDialog, openPalette } from './dialogs.js';
@@ -127,24 +127,15 @@ function renderStats() {
 
   $('stats').replaceChildren(
     card('Installed', state.loading && !packages.length ? '—' : packages.length, `${used - errors.length} of ${used} sources OK${notInstalled ? `, ${notInstalled} not installed` : ''}`, 'box', errors.length ? 'warn' : ''),
-    card('Updates waiting', state.loading && !packages.length ? '—' : updates, updates ? updatesHint(packages) : 'Everything is current', 'update', updates ? 'accent' : 'ok'),
+    card('Updates waiting', state.loading && !packages.length ? '—' : updates, updates ? 'Click Update all to install them' : 'Everything is current', 'update', updates ? 'accent' : 'ok'),
     card('Pinned', pinned, pinned ? 'winget skips these in Update all' : 'No winget pins', 'pin'),
     card('Last checked', relativeTime(state.checkedAt), state.checkedAt ? dateTime(state.checkedAt) : 'Not checked yet', 'clock'));
-}
-
-function updatesHint(packages) {
-  const drivers = packages.filter(p => p.updateAvailable && !canUpdateAll(p.source)).length;
-  if (!drivers) return 'Click Update all to install them';
-  const label = `${drivers} driver update${drivers === 1 ? '' : 's'}`;
-  return drivers === packages.filter(p => p.updateAvailable && !p.pinned).length
-    ? `${label}: install from the driver's row`
-    : `Update all skips the ${label}`;
 }
 
 function renderToolbar() {
   const view = viewInfo(state.view);
   $('listTools').hidden = Boolean(view.render);
-  $('updateAll').disabled = jobs.running || visibleResults().every(r => !canUpdateAll(r.source) || !r.packages.some(p => p.updateAvailable));
+  $('updateAll').disabled = jobs.running || visibleResults().every(r => !r.packages.some(p => p.updateAvailable));
   $('pageTitle').textContent = view.title;
   $('pageSubtitle').textContent = view.subtitle;
   for (const b of document.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed', String(b.dataset.filter === state.filter));
@@ -234,7 +225,6 @@ function restartPill(p) {
 }
 
 function deleteButton(p) {
-  if (!canDelete(p.source)) return null;
   return button('', { iconName: 'trash', kind: 'btn-ghost danger-hover', small: true, title: `Delete ${p.name}`, disabled: jobs.running, onClick: e => { e.stopPropagation(); uninstall(p); } });
 }
 
@@ -252,7 +242,7 @@ function renderTable(groups) {
         h('div', { class: 'group-head' },
           h('span', { class: `source-chip src-${group.source}` }, icon(group.source), SOURCE_LABELS[group.source] ?? group.source),
           h('span', { class: 'muted small', text: `${group.packages.length} installed · ${updates.length} update${updates.length === 1 ? '' : 's'}` }),
-          updates.length && canUpdateAll(group.source) ? button(`Update all ${updates.length}`, { small: true, kind: 'btn-ghost push', disabled: jobs.running, onClick: () => updateAll(group.source) }) : null))));
+          updates.length ? button(`Update all ${updates.length}`, { small: true, kind: 'btn-ghost push', disabled: jobs.running, onClick: () => updateAll(group.source) }) : null))));
     }
     for (const p of group.visible) {
       const selected = drawerKey() === `${p.source}/${p.id}`;
@@ -340,19 +330,6 @@ function runningNotice(running, verb) {
 }
 
 async function updateOne(p) {
-  if (p.source === 'drivers') {
-    const ok = await confirmDialog({
-      title: `Update the driver for ${p.name}?`,
-      body: h('div', {},
-        h('p', {}, h('span', { class: 'mono', text: `${p.installed} → ${p.latest}` })),
-        h('div', { class: 'callout warn' }, icon('shield'), h('div', {},
-          h('strong', { text: 'Installs from Windows Update with administrator rights' }),
-          h('p', { text: 'Windows asks for permission. The device may stop briefly while the driver changes, and some drivers need a restart. Roll back in Device Manager if it misbehaves.' })))),
-      confirmText: 'Update driver',
-    });
-    if (ok) enqueue('/api/update', { source: p.source, id: p.id }, `Update ${p.name}`, () => [packageKey(p)]);
-    return;
-  }
   const { running } = await inUse(p);
   if (running?.length) {
     const ok = await confirmDialog({
@@ -366,7 +343,7 @@ async function updateOne(p) {
 }
 
 async function updateAll(source) {
-  const updates = state.results.filter(r => (!source || r.source === source) && canUpdateAll(r.source)).flatMap(r => r.packages.filter(p => p.updateAvailable));
+  const updates = state.results.filter(r => !source || r.source === source).flatMap(r => r.packages.filter(p => p.updateAvailable));
   if (!updates.length) return;
   const ok = await confirmDialog({
     title: `Update ${updates.length} package${updates.length === 1 ? '' : 's'}?`,

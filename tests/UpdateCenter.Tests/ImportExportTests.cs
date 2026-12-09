@@ -16,19 +16,17 @@ public class ImportExportTests
         ], null, Now),
         new("npm", [new("npm", "typescript", "typescript", "5.6.3", "5.9.2", true)], null, Now),
         new("pipx", [], "pipx is not installed or not on PATH", Now, NotInstalled: true),
-        new("drivers", [new("drivers", @"PCI\VEN_10EC", "Realtek LAN", "10.74", null, false)], null, Now),
     ];
 
     private static IPackageSource? Find(string name) => name switch
     {
         "winget" => new WingetSource(),
         "npm" => new NpmSource(new HttpClient()),
-        "drivers" => new DriverSource(),
         _ => null,
     };
 
     [Fact]
-    public void Export_keeps_ids_versions_pins_and_auto_update_without_paths_or_drivers()
+    public void Export_keeps_ids_versions_pins_and_auto_update_without_paths()
     {
         var file = ImportPlanner.Export(Catalog(), new AppSettings(AutoUpdate: ["npm/typescript"]), Now);
 
@@ -86,7 +84,6 @@ public class ImportExportTests
             new("winget", "Kubernetes.kubectl", "1.37.4", Pinned: true),
             new("winget", "Git.Git", "2.49.0"),
             new("npm", "cowsay", "1.5.0"),
-            new("drivers", "PCI\\VEN_10EC", null),
             new("pipx", "graphifyy", null),
         };
 
