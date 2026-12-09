@@ -26,4 +26,5 @@ $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) 
 
 Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName $task
-Write-Host 'Update Center runs at http://127.0.0.1:5180 and starts at every logon.'
+$version = (Get-Item "$dest\UpdateCenter.exe").VersionInfo.ProductVersion -replace '\+.*$', ''
+Write-Host "Update Center $version runs at http://127.0.0.1:5180 and starts at every logon."

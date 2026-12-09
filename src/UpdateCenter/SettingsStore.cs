@@ -7,7 +7,8 @@ public sealed record AppSettings(
     bool Notifications = true,
     IReadOnlyList<string>? AutoUpdate = null,
     IReadOnlyList<string>? IgnoredTools = null,
-    IReadOnlyList<string>? NotifiedUpdates = null)
+    IReadOnlyList<string>? NotifiedUpdates = null,
+    string? LastSeenVersion = null)
 {
     public IReadOnlyList<string> AutoUpdate { get; init; } = AutoUpdate ?? [];
     public IReadOnlyList<string> IgnoredTools { get; init; } = IgnoredTools ?? [];

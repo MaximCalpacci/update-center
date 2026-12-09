@@ -416,6 +416,25 @@ app.MapGet("/api/about", (SettingsStore settings, HistoryStore history, Microsof
     settingsPath = settings.FilePath,
     historyPath = history.FilePath,
     backgroundCheckHours = check.Value.IntervalHours,
+    version = ReleaseNotes.AppVersion,
+});
+
+app.MapGet("/api/release-notes", (SettingsStore settings) =>
+{
+    var lastSeen = settings.Current.LastSeenVersion;
+    return new
+    {
+        version = ReleaseNotes.AppVersion,
+        lastSeen,
+        releases = ReleaseNotes.All,
+        unseen = lastSeen == ReleaseNotes.AppVersion ? [] : ReleaseNotes.NewerThan(ReleaseNotes.All, lastSeen, ReleaseNotes.AppVersion),
+    };
+});
+
+app.MapPost("/api/release-notes/seen", (SettingsStore settings) =>
+{
+    settings.Update(s => s with { LastSeenVersion = ReleaseNotes.AppVersion });
+    return Results.Ok();
 });
 
 app.MapPost("/api/settings", (SettingsPatch patch, SettingsStore settings) =>

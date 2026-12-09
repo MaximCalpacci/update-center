@@ -132,6 +132,15 @@ Missing, duplicate and empty entries are preselected. Remove selected first save
 - Modules installed for all users need admin rights to update or delete.
 - `Update-Module` installs the new version next to the old one. Delete removes all versions.
 
+## Versions and release notes
+
+The version is `<Version>` in `src/UpdateCenter/UpdateCenter.csproj` and follows [Semantic Versioning](https://semver.org/): a major version for changes that break a saved file or a workflow, a minor version for new features, a patch version for fixes. The release notes are `CHANGELOG.md`, which is built into the app. The sidebar shows the version, and Settings → About and Ctrl+K → Show release notes open the notes. After an upgrade, the app shows "What's new" once, with every release since the last one you saw. A first install shows only the current release.
+
+To release:
+1. Move the changes into a new `## [x.y.z] - YYYY-MM-DD` section at the top of `CHANGELOG.md`, under `### Added`, `### Changed`, `### Removed` or `### Fixed`.
+2. Set `<Version>` to the same number. A test fails if they differ, or if the newest release has no date.
+3. After the merge, tag the merge commit `vx.y.z` and push the tag. Then run `.\install-autostart.ps1` to install the new version.
+
 ## Tests
 
 ```
