@@ -4,6 +4,7 @@ import { jobs, enqueue, initConsole, toggleConsole } from './jobs.js';
 import { confirmDialog, openPalette } from './dialogs.js';
 import { initDrawer, openDrawer, closeDrawer, drawerKey, actionLabel } from './drawer.js';
 import { renderSettings, loadSettings } from './settings.js';
+import { renderTools, loadTools, initTools } from './tools.js';
 
 const $ = id => document.getElementById(id);
 
@@ -24,6 +25,7 @@ const LIST_SUBTITLE = 'Installed versions, available updates and where each pack
 const VIEWS = {
   all: { title: 'All packages', subtitle: LIST_SUBTITLE },
   history: { title: 'History', subtitle: 'Updates, deletes and pins made from Update Center', render: () => renderHistory() },
+  tools: { title: 'Tools and PATH', subtitle: 'Programs on PATH that no package manager tracks, and PATH entries to clean up', render: () => renderTools(renderContent) },
   settings: { title: 'Settings', subtitle: 'How Update Center checks and notifies', render: () => renderSettings(renderContent) },
 };
 
@@ -70,6 +72,7 @@ function setView(view) {
   if (location.hash !== `#/${view}`) history.replaceState(null, '', `#/${view}`);
   if (view === 'history') loadHistory(true).then(render);
   if (view === 'settings') loadSettings(true).then(render).catch(() => {});
+  if (view === 'tools') Promise.all([loadTools(true), loadSettings()]).then(render).catch(e => toast(e.message, 'error'));
   render();
 }
 
@@ -102,6 +105,7 @@ function renderSidebar() {
     ...state.results.map(r => item(r.source, r.source, SOURCE_LABELS[r.source] ?? r.source, r.packages.length,
       r.packages.filter(p => p.updateAvailable).length, r.error)),
     h('div', { class: 'nav-heading', text: 'Activity' }),
+    item('tools', 'search', 'Tools and PATH', null, 0),
     item('history', 'history', 'History', null, 0),
     item('settings', 'settings', 'Settings', null, 0));
 }
@@ -393,6 +397,7 @@ function paletteItems() {
     { label: 'Show all packages', icon: 'layers', run: () => setView('all') },
     { label: 'Show history', icon: 'history', run: () => setView('history') },
     { label: 'Open settings', icon: 'settings', run: () => setView('settings') },
+    { label: 'Find unmanaged tools and check PATH', icon: 'search', run: () => setView('tools') },
     { label: 'Only packages with updates', icon: 'update', run: () => setFilter('updates') },
     { label: 'Toggle console', icon: 'terminal', run: toggleConsole },
     { label: 'Switch light / dark theme', icon: 'sun', run: toggleTheme },
@@ -510,6 +515,7 @@ function initShell() {
 }
 
 initShell();
+initTools({ enqueue });
 initConsole();
 initDrawer({
   busy: () => jobs.running,
@@ -540,6 +546,7 @@ jobs.onJobDone = async job => {
 jobs.onIdle = async () => {
   await loadHistory(true);
   if (state.view === 'history') render();
+  if (state.view === 'tools') loadTools(true).then(render).catch(() => {});
   const key = drawerKey();
   if (key) {
     const [source, ...rest] = key.split('/');

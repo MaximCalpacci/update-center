@@ -1,0 +1,338 @@
+﻿[
+    {
+        "scope":  "Machine",
+        "index":  0,
+        "raw":  "C:\\Program Files\\Microsoft MPI\\Bin\\",
+        "expanded":  "C:\\Program Files\\Microsoft MPI\\Bin\\",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  1,
+        "raw":  "C:\\Program Files\\Microsoft SDKs\\Azure\\CLI2\\wbin",
+        "expanded":  "C:\\Program Files\\Microsoft SDKs\\Azure\\CLI2\\wbin",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  2,
+        "raw":  "%SystemRoot%\\system32",
+        "expanded":  "C:\\WINDOWS\\system32",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  3,
+        "raw":  "%SystemRoot%",
+        "expanded":  "C:\\WINDOWS",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  4,
+        "raw":  "%SystemRoot%\\System32\\Wbem",
+        "expanded":  "C:\\WINDOWS\\System32\\Wbem",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  5,
+        "raw":  "%SYSTEMROOT%\\System32\\WindowsPowerShell\\v1.0\\",
+        "expanded":  "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  6,
+        "raw":  "%SYSTEMROOT%\\System32\\OpenSSH\\",
+        "expanded":  "C:\\WINDOWS\\System32\\OpenSSH\\",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  7,
+        "raw":  "C:\\Program Files (x86)\\Microsoft SQL Server\\160\\DTS\\Binn\\",
+        "expanded":  "C:\\Program Files (x86)\\Microsoft SQL Server\\160\\DTS\\Binn\\",
+        "exists":  false
+    },
+    {
+        "scope":  "Machine",
+        "index":  8,
+        "raw":  "C:\\Program Files\\dotnet\\",
+        "expanded":  "C:\\Program Files\\dotnet\\",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  9,
+        "raw":  "C:\\Program Files\\Microsoft SQL Server\\150\\Tools\\Binn\\",
+        "expanded":  "C:\\Program Files\\Microsoft SQL Server\\150\\Tools\\Binn\\",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  10,
+        "raw":  "C:\\Program Files\\Microsoft SQL Server\\Client SDK\\ODBC\\170\\Tools\\Binn\\",
+        "expanded":  "C:\\Program Files\\Microsoft SQL Server\\Client SDK\\ODBC\\170\\Tools\\Binn\\",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  11,
+        "raw":  "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\",
+        "expanded":  "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  12,
+        "raw":  "C:\\Users\\me\\mongodb-database-tools",
+        "expanded":  "C:\\Users\\me\\mongodb-database-tools",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  13,
+        "raw":  "C:\\Users\\me\\.local\\bin",
+        "expanded":  "C:\\Users\\me\\.local\\bin",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  14,
+        "raw":  "C:\\Program Files\\WSL\\",
+        "expanded":  "C:\\Program Files\\WSL\\",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  15,
+        "raw":  "C:\\Program Files\\Git\\cmd",
+        "expanded":  "C:\\Program Files\\Git\\cmd",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  16,
+        "raw":  "C:\\Program Files\\GitHub CLI\\",
+        "expanded":  "C:\\Program Files\\GitHub CLI\\",
+        "exists":  true
+    },
+    {
+        "scope":  "Machine",
+        "index":  17,
+        "raw":  "C:\\Program Files\\nodejs\\",
+        "expanded":  "C:\\Program Files\\nodejs\\",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  0,
+        "raw":  "C:\\Users\\me\\.cargo\\bin",
+        "expanded":  "C:\\Users\\me\\.cargo\\bin",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  1,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Programs\\Python\\Launcher\\",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Programs\\Python\\Launcher\\",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  2,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Programs\\Python\\Python313\\Scripts\\",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Programs\\Python\\Python313\\Scripts\\",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  3,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Programs\\Python\\Python313\\",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Programs\\Python\\Python313\\",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  4,
+        "raw":  "c:\\Users\\me\\.vscode\\extensions\\ms-dotnettools.csdevkit-11.12.6-win32-x64\\out\\dotnetup",
+        "expanded":  "c:\\Users\\me\\.vscode\\extensions\\ms-dotnettools.csdevkit-11.12.6-win32-x64\\out\\dotnetup",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  5,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Atomic Chat\\resources\\bin",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Atomic Chat\\resources\\bin",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  6,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WindowsApps",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WindowsApps",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  7,
+        "raw":  "C:\\Users\\me\\.dotnet\\tools",
+        "expanded":  "C:\\Users\\me\\.dotnet\\tools",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  8,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Programs\\Microsoft VS Code\\bin",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Programs\\Microsoft VS Code\\bin",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  9,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\gitkraken\\bin",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\gitkraken\\bin",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  10,
+        "raw":  "C:\\Windows\\system32\\config\\systemprofile\\.dotnet\\tools",
+        "expanded":  "C:\\Windows\\system32\\config\\systemprofile\\.dotnet\\tools",
+        "exists":  false
+    },
+    {
+        "scope":  "User",
+        "index":  11,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Programs\\Lens\\resources\\cli\\bin",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Programs\\Lens\\resources\\cli\\bin",
+        "exists":  false
+    },
+    {
+        "scope":  "User",
+        "index":  12,
+        "raw":  "C:\\Users\\me\\.dotnet\\tools",
+        "expanded":  "C:\\Users\\me\\.dotnet\\tools",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  13,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WindowsApps",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WindowsApps",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  14,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Programs\\mongosh\\",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Programs\\mongosh\\",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  15,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\JetBrains\\Toolbox\\scripts",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\JetBrains\\Toolbox\\scripts",
+        "exists":  false
+    },
+    {
+        "scope":  "User",
+        "index":  16,
+        "raw":  "C:\\Users\\me\\.dotnet\\tools",
+        "expanded":  "C:\\Users\\me\\.dotnet\\tools",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  17,
+        "raw":  "c:\\users\\me\\appdata\\roaming\\python\\python313\\scripts",
+        "expanded":  "c:\\users\\me\\appdata\\roaming\\python\\python313\\scripts",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  18,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\copilot-shim",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\copilot-shim",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  19,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Kiri\\bin",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Kiri\\bin",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  20,
+        "raw":  "%USERPROFILE%\\.dotnet\\tools",
+        "expanded":  "C:\\Users\\me\\.dotnet\\tools",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  21,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Derailed.k9s_Microsoft.Winget.Source_8wekyb3d8bbwe",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Derailed.k9s_Microsoft.Winget.Source_8wekyb3d8bbwe",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  22,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Kubernetes.kubectl_Microsoft.Winget.Source_8wekyb3d8bbwe",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Kubernetes.kubectl_Microsoft.Winget.Source_8wekyb3d8bbwe",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  23,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Packages\\yt-dlp.yt-dlp_Microsoft.Winget.Source_8wekyb3d8bbwe",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Packages\\yt-dlp.yt-dlp_Microsoft.Winget.Source_8wekyb3d8bbwe",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  24,
+        "raw":  "C:\\Users\\me\\AppData\\Roaming\\npm",
+        "expanded":  "C:\\Users\\me\\AppData\\Roaming\\npm",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  25,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Packages\\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Packages\\astral-sh.uv_Microsoft.Winget.Source_8wekyb3d8bbwe",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  26,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\PowerToys\\DSCModules\\",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\PowerToys\\DSCModules\\",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  27,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\PowerToys\\bin\\",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\PowerToys\\bin\\",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  28,
+        "raw":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Helm.Helm_Microsoft.Winget.Source_8wekyb3d8bbwe\\windows-amd64",
+        "expanded":  "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Helm.Helm_Microsoft.Winget.Source_8wekyb3d8bbwe\\windows-amd64",
+        "exists":  true
+    },
+    {
+        "scope":  "User",
+        "index":  29,
+        "raw":  "",
+        "expanded":  "",
+        "exists":  false
+    }
+]

@@ -80,6 +80,26 @@ The list is loaded once and kept in memory. Use Check now to check again. After 
 - "Latest" means the newest version, even across major versions (for example dotnet-ef 9 -> 11, or Helm 3 -> 4). Pin a package in winget to keep it on a major version.
 - The server listens on 127.0.0.1 only. It accepts only `localhost` and `127.0.0.1` as the host name. It accepts a POST only if the request has the `X-UpdateCenter: 1` header and names a package from the current list.
 
+## Tools and PATH
+
+The "Tools and PATH" view (sidebar, or Ctrl+K) has two parts.
+
+**Unmanaged tools.** Every program on PATH (by `PATHEXT`) is sorted into one of three groups:
+- Managed: it sits in a package's folder or is one of a package's commands. These are not shown.
+- Installed by its own installer: it sits under Program Files, `%LOCALAPPDATA%\Programs`, or a folder named by an Uninstall registry entry (install location, icon or uninstaller). pip's `Scripts` folders and `.cargo\bin` are attributed to pip and to rustup and cargo.
+- Unmanaged: everything else, usually copied by hand or installed by a script. Each one is looked up in winget (`winget search --command`, then `--name`, exact matches only, cached for 6 hours).
+
+Folders under Windows, `WindowsApps`, and winget's `Links` and `Packages` are skipped. For an unmanaged tool with a winget match, Install with winget installs the package. Once it is installed, Move old copy to Recycle Bin moves the old file to the Recycle Bin, recorded in History. That is refused under Program Files or Windows, for a file in a package's folder, for a running file, and when no other copy of the command is on PATH (app aliases in `WindowsApps` don't count). Ignore hides a tool by file name, for example `claude.exe`, which updates itself. Settings keeps the list.
+
+**PATH health.** The raw User and Machine values are read from the registry, in search order (Machine first). It flags:
+- missing folders
+- duplicates in the same scope, compared after expanding `%VAR%`, ignoring case and a trailing `\`
+- User entries that are also in Machine
+- empty or quoted entries
+- folders whose commands are hidden by an earlier folder (information only)
+
+Missing, duplicate and empty entries are preselected. Remove selected first saves the current value to `%APPDATA%\UpdateCenter\path-backups\<scope>-<date>.txt`. It then writes the new value with its original type, so `%VAR%` entries keep working, and tells Windows the environment changed. Changing the Machine PATH asks for administrator rights. Restore a backup puts an earlier value back, after saving the current one. A change is refused if the PATH changed after the page loaded it.
+
 ## Restart needed
 
 - When an installer can't replace a file because it is in use, it asks Windows to replace it at the next restart (`PendingFileRenameOperations` in the registry). The update then reports success, but the old file stays until a restart. Update Center reads that list and marks the package "restart needed". The Restart filter shows only those packages, and the job output says how many files are waiting.

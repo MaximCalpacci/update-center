@@ -36,6 +36,9 @@ public sealed partial class WingetSource(string wingetSource = "winget") : IPack
     public IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages) =>
         [new("winget", ["upgrade", "--all", "--source", wingetSource, .. UpgradeFlags])];
 
+    public CommandSpec InstallCommand(string id, string? version) =>
+        new("winget", ["install", "--id", id, "--exact", "--source", wingetSource, .. version is null ? Array.Empty<string>() : ["--version", version], .. UpgradeFlags]);
+
     public CommandSpec UninstallCommand(PackageInfo package) =>
         new("winget", ["uninstall", "--id", package.Id, "--exact", "--source", wingetSource, .. CommonFlags]);
 

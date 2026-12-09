@@ -29,6 +29,8 @@ builder.Services.AddSingleton<PackageInsights>();
 builder.Services.AddSingleton<HistoryStore>();
 builder.Services.AddSingleton<SettingsStore>();
 builder.Services.AddSingleton<Notifier>();
+builder.Services.AddSingleton<PathWriter>();
+builder.Services.AddSingleton<ToolScanner>();
 if (!args.Contains("--no-tray"))
 {
     builder.Services.AddHostedService<TrayIcon>();
@@ -184,6 +186,126 @@ app.MapPost("/api/finish-pending", (PackageRequest request, PackageCatalog catal
     return Results.Ok(new { jobId = job.Id });
 });
 
+app.MapGet("/api/path-health", (PathWriter writer) =>
+{
+    var entries = PathReader.ReadAll();
+    var extensions = ToolScanner.PathExtensions();
+    var issues = PathHealth.Analyze(entries, folder =>
+    {
+        try
+        {
+            return Directory.EnumerateFiles(folder).Where(f => extensions.Contains(Path.GetExtension(f))).Select(Path.GetFileNameWithoutExtension).OfType<string>();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    });
+    return new
+    {
+        user = PathReader.ReadRaw(PathReader.User).Raw,
+        machine = PathReader.ReadRaw(PathReader.Machine).Raw,
+        entries,
+        issues,
+        backups = writer.List(),
+    };
+});
+
+app.MapGet("/api/path-backups", (PathWriter writer) => writer.List());
+
+app.MapPost("/api/path-fix", (PathFixRequest request, PathWriter writer, UpdateJobQueue queue) =>
+{
+    if (!PathReader.IsScope(request.Scope))
+    {
+        return Results.BadRequest(new { error = "Scope must be User or Machine." });
+    }
+    var current = PathReader.ReadRaw(request.Scope);
+    if (request.Raw != current.Raw)
+    {
+        return Results.Conflict(new { error = $"The {request.Scope} PATH changed since the page loaded it. Refresh and try again." });
+    }
+    if (PathHealth.Remove(current, request.RemoveIndexes ?? []) is not { } next)
+    {
+        return Results.BadRequest(new { error = "Choose entries that exist in the PATH." });
+    }
+    var backup = writer.Backup(current);
+    var count = request.RemoveIndexes!.Count;
+    var command = PathWriter.WriteCommand(request.Scope, next, current.Expandable,
+        $"remove {count} {request.Scope} PATH entr{(count == 1 ? "y" : "ies")} (backup {backup})");
+    var job = queue.Enqueue(new JobRequest("path-fix", "path", $"Clean up the {request.Scope} PATH", [command], request.Scope));
+    return Results.Ok(new { jobId = job.Id, backup });
+});
+
+app.MapPost("/api/path-restore", (PathRestoreRequest request, PathWriter writer, UpdateJobQueue queue) =>
+{
+    if (!PathReader.IsScope(request.Scope) || writer.ReadBackup(request.Backup) is not { } raw)
+    {
+        return Results.BadRequest(new { error = "Unknown backup." });
+    }
+    var current = PathReader.ReadRaw(request.Scope);
+    var backup = writer.Backup(current);
+    var command = PathWriter.WriteCommand(request.Scope, raw, current.Expandable, $"restore the {request.Scope} PATH from {request.Backup} (current value saved as {backup})");
+    var job = queue.Enqueue(new JobRequest("path-restore", "path", $"Restore the {request.Scope} PATH", [command], request.Scope));
+    return Results.Ok(new { jobId = job.Id, backup });
+});
+
+app.MapGet("/api/tools", (ToolScanner scanner) =>
+    scanner.Scan().Select(t => new
+    {
+        tool = t,
+        lookedUp = scanner.IsLookedUp(t.Name),
+        match = scanner.CachedLookup(t.Name),
+    }));
+
+app.MapGet("/api/tools/lookup", async (string name, ToolScanner scanner) =>
+    string.IsNullOrWhiteSpace(name) || name.Length > 100
+        ? Results.BadRequest(new { error = "Give a tool name." })
+        : Results.Ok(new { match = await scanner.LookupAsync(name) }));
+
+app.MapPost("/api/install", (InstallRequest request, PackageCatalog catalog, UpdateJobQueue queue) =>
+{
+    if (request.Source != "winget" || catalog.FindSource("winget") is not WingetSource winget)
+    {
+        return Results.BadRequest(new { error = "Only winget packages can be installed for now." });
+    }
+    if (!PackageIds.IsValid(request.Source, request.Id) || (request.Version is not null && !PackageIds.IsValidVersion(request.Version)))
+    {
+        return Results.BadRequest(new { error = $"Not a valid {request.Source} package id or version." });
+    }
+    if (catalog.FindPackage(request.Source, request.Id) is { } installed)
+    {
+        return Results.BadRequest(new { error = $"{installed.Name} is already installed." });
+    }
+    var job = queue.Enqueue(new JobRequest("install", "winget", $"Install {request.Id}", [winget.InstallCommand(request.Id, request.Version)],
+        request.Id, null, request.Version));
+    return Results.Ok(new { jobId = job.Id });
+});
+
+app.MapPost("/api/tools/recycle", (RecycleRequest request, ToolScanner scanner, HistoryStore history) =>
+{
+    var tool = scanner.Scan().FirstOrDefault(t => string.Equals(t.Path, request.Path, StringComparison.OrdinalIgnoreCase));
+    if (tool is null || tool.Kind != ToolKinds.Unmanaged)
+    {
+        return Results.BadRequest(new { error = "Only an unmanaged tool from the current list can be moved to the Recycle Bin." });
+    }
+    if (scanner.RecycleRefusal(tool.Path) is { } refusal)
+    {
+        return Results.BadRequest(new { error = refusal });
+    }
+    try
+    {
+        Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(tool.Path,
+            Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+    {
+        return Results.BadRequest(new { error = $"Could not move {tool.Name}: {ex.Message}" });
+    }
+    history.Add(new HistoryEntry(DateTimeOffset.Now, "recycle", "tools", tool.Name, $"Move {tool.Name} to the Recycle Bin",
+        tool.ProductVersion, null, true, 0, [$"moved {tool.Path} to the Recycle Bin"]));
+    return Results.Ok();
+});
+
 app.MapPost("/api/open-folder", (PackageRequest request, PackageCatalog catalog) =>
 {
     var (_, package) = Lookup(catalog, request.Source, request.Id);
@@ -269,3 +391,11 @@ public sealed record PackageRequest(string Source, string Id);
 public sealed record UpdateAllRequest(string? Source);
 
 public sealed record PinRequest(string Id, bool Pinned);
+
+public sealed record PathFixRequest(string Scope, string Raw, IReadOnlyList<int>? RemoveIndexes);
+
+public sealed record PathRestoreRequest(string Scope, string Backup);
+
+public sealed record InstallRequest(string Source, string Id, string? Version);
+
+public sealed record RecycleRequest(string Path);

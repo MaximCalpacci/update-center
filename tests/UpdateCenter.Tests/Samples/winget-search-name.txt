@@ -1,0 +1,7 @@
+﻿Name                         Id                                 Version
+-----------------------------------------------------------------------
+rtk                          rtk-ai.rtk                         1.3.0
+portkill                     ch41ned.portkill                   1.0.0
+PortKill for Command Palette JasonTiw.PortKillforCommandPalette 0.0.6.0
+rtkktr                       rtkktr.WriteImage                  1.0.0
+CertKit                      SensibleBit.CertKit                0.8.3

@@ -228,11 +228,9 @@ public sealed class PackageInsights
 
     private static bool? IsOnPath(string? location, IReadOnlyList<string> commands)
     {
-        var entries = new[] { EnvironmentVariableTarget.User, EnvironmentVariableTarget.Machine }
-            .SelectMany(target => (Environment.GetEnvironmentVariable("Path", target) ?? "").Split(';'))
-            .Select(e => Environment.ExpandEnvironmentVariables(e.Trim()))
-            .Where(e => e.Length > 0)
-            .Select(e => EnsureTrailingSlash(e))
+        var entries = PathReader.ReadAll()
+            .Where(e => e.Expanded.Length > 0)
+            .Select(e => EnsureTrailingSlash(e.Expanded))
             .ToList();
 
         if (location is { Length: > 0 } && !IsTooBroad(location))

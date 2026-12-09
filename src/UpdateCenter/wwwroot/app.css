@@ -517,3 +517,14 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 .key-list li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 13px; }
 .pending-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .pending-list li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: var(--surface-2); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.tool-group summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); padding: 4px 0; }
+.tool-group[open] summary { margin-bottom: 8px; }
+.path-scope-title { font-size: 13px; font-weight: 600; }
+.path-list { max-height: 420px; overflow-y: auto; }
+.path-list label { align-items: flex-start; }
+.path-list label.has-issue { background: color-mix(in srgb, var(--warn) 6%, transparent); }
+.path-index { width: 22px; text-align: right; flex: none; }
+.path-raw { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.path-pills { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.settings.tools { max-width: 1200px; }
+.tool-version { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
