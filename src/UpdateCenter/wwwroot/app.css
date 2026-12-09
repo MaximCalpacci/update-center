@@ -543,3 +543,10 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 .chip-toggle:not(.on) { opacity: 0.5; }
 .chip-toggle.on { border-color: var(--border-strong); background: var(--surface-3); }
 .import-options { padding: 12px; background: var(--surface-2); border-radius: var(--radius-sm); }
+
+/* Release notes */
+.version-link { color: var(--muted); font-size: 12px; }
+.release-notes { display: flex; flex-direction: column; gap: 18px; max-height: 60vh; overflow-y: auto; }
+.release h3 { display: flex; align-items: baseline; gap: 10px; font-size: 15px; color: var(--text-strong); }
+.release h4 { margin-top: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.release ul { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
