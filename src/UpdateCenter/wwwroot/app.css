@@ -528,3 +528,4 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 .path-pills { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .settings.tools { max-width: 1200px; }
 .tool-version { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.auto-update { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius-sm); }

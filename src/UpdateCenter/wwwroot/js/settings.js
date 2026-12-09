@@ -21,6 +21,10 @@ export function loadSettings(force = false) {
 
 export const currentSettings = () => data?.settings ?? null;
 
+export function setCurrentSettings(settings) {
+  data = { ...(data ?? {}), settings };
+}
+
 export async function saveSettings(patch) {
   const settings = await api('/api/settings', patch);
   data = { ...(data ?? {}), settings };
@@ -63,6 +67,14 @@ addSettingsSection(10, ({ settings, save }) => card('Notifications', 'bell',
     h('p', { class: 'muted', text: 'Show a Windows notification when the background check finds new updates. Each update is announced once.' }),
     switchControl('Notifications', settings.notifications, on => save({ notifications: on }))),
   h('p', { class: 'muted small', text: 'The tray icon menu has the same switch. Right-click the icon to check for updates or quit.' })));
+
+addSettingsSection(20, ({ settings, save }) => card('Automatic updates', 'update',
+  h('p', { class: 'muted', text: "Packages updated by the background check without asking. Turn it on in a package's panel. A package is skipped while one of its programs runs, and tried again at the next check." }),
+  settings.autoUpdate.length
+    ? h('ul', { class: 'key-list' }, settings.autoUpdate.map(key => h('li', {},
+      h('span', { class: 'mono', text: key }),
+      button('Remove', { kind: 'btn-ghost push', small: true, onClick: () => save({ autoUpdate: settings.autoUpdate.filter(k => k !== key) }) }))))
+    : h('p', { class: 'muted small', text: 'No packages yet.' })));
 
 addSettingsSection(90, ({ about }) => card('Background check', 'clock',
   h('p', { text: about.backgroundCheckHours > 0

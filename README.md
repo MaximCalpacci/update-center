@@ -80,6 +80,12 @@ The list is loaded once and kept in memory. Use Check now to check again. After 
 - "Latest" means the newest version, even across major versions (for example dotnet-ef 9 -> 11, or Helm 3 -> 4). Pin a package in winget to keep it on a major version.
 - The server listens on 127.0.0.1 only. It accepts only `localhost` and `127.0.0.1` as the host name. It accepts a POST only if the request has the `X-UpdateCenter: 1` header and names a package from the current list.
 
+## Automatic updates
+
+- Turn on "Update automatically" in a package's panel. After each background check, Update Center updates those packages by itself, one job at a time, recorded in History with an "auto" pill. Settings lists them and removes them.
+- A package is skipped while one of its programs is running, and tried again at the next check. Pinned packages, packages Update Center depends on, and drivers can't be turned on.
+- When the batch finishes, one notification names what was updated and what failed. A separate one appears when an update needs a restart to finish. Updates done automatically are left out of the "updates available" notification.
+
 ## Tools and PATH
 
 The "Tools and PATH" view (sidebar, or Ctrl+K) has two parts.

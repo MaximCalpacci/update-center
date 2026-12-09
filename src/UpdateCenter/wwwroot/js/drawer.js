@@ -1,5 +1,6 @@
 import { api, h, button, safeUrl, formatBytes, copyText, dateTime, SOURCE_LABELS } from './lib.js';
 import { icon } from './icons.js';
+import { currentSettings, setCurrentSettings, switchControl } from './settings.js';
 
 let actions = null;
 let currentKey = null;
@@ -73,7 +74,22 @@ function summary(pkg, details) {
     details?.running?.length ? h('span', { class: 'pill warn' }, icon('activity'), 'Running now') : null,
     details?.protectedReason ? h('span', { class: 'pill info' }, icon('shield'), 'Protected') : null);
 
-  return [versions, badges, buttons];
+  return [versions, badges, buttons, autoUpdateControl(pkg, details)].filter(Boolean);
+}
+
+function autoUpdateControl(pkg, details) {
+  if (!details || details.protectedReason || pkg.pinned || pkg.source === 'drivers') return null;
+  const enabled = (currentSettings()?.autoUpdate ?? []).some(k => k.toLowerCase() === `${pkg.source}/${pkg.id}`.toLowerCase());
+  return h('div', { class: 'auto-update' },
+    switchControl('Update automatically', enabled, async on => {
+      try {
+        setCurrentSettings(await api('/api/auto-update', { source: pkg.source, id: pkg.id, enabled: on }));
+        actions.onSettingsChanged?.();
+      } catch (e) {
+        actions.toast?.(e.message, 'error');
+      }
+    }),
+    h('p', { class: 'muted small', text: 'The background check installs new versions of this package by itself, unless one of its programs is running.' }));
 }
 
 function busy(node) {
@@ -213,5 +229,5 @@ function dangerSection(pkg, details) {
 }
 
 export function actionLabel(action) {
-  return { update: 'Updated', 'update-all': 'Updated all', uninstall: 'Deleted', pin: 'Pinned', unpin: 'Unpinned', 'finish-pending': 'Finished pending files', 'path-fix': 'Cleaned PATH', 'path-restore': 'Restored PATH', recycle: 'Moved to Recycle Bin', install: 'Installed' }[action] ?? action;
+  return { update: 'Updated', 'update-all': 'Updated all', uninstall: 'Deleted', pin: 'Pinned', unpin: 'Unpinned', 'finish-pending': 'Finished pending files', 'auto-update': 'Updated automatically', 'path-fix': 'Cleaned PATH', 'path-restore': 'Restored PATH', recycle: 'Moved to Recycle Bin', install: 'Installed' }[action] ?? action;
 }

@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import { jobs, enqueue, initConsole, toggleConsole } from './jobs.js';
 import { confirmDialog, openPalette } from './dialogs.js';
 import { initDrawer, openDrawer, closeDrawer, drawerKey, actionLabel } from './drawer.js';
-import { renderSettings, loadSettings } from './settings.js';
+import { renderSettings, loadSettings, currentSettings } from './settings.js';
 import { renderTools, loadTools, initTools } from './tools.js';
 
 const $ = id => document.getElementById(id);
@@ -211,6 +211,12 @@ function updateControl(p, { small = true } = {}) {
   return button('Update',{ iconName: 'update', kind: 'btn-primary', small, disabled: jobs.running, onClick: e => { e.stopPropagation(); updateOne(p); } });
 }
 
+const isAuto = p => (currentSettings()?.autoUpdate ?? []).some(k => k.toLowerCase() === packageKey(p).toLowerCase());
+
+function autoPill(p) {
+  return isAuto(p) ? h('span', { class: 'pill info xs', title: 'Updated automatically by the background check' }, 'auto') : null;
+}
+
 function restartPill(p) {
   return p.restartPending ? h('span', { class: 'pill warn xs', title: 'Some files are replaced at the next restart' }, icon('refresh'), 'restart needed') : null;
 }
@@ -248,7 +254,8 @@ function renderTable(groups) {
       h('td', {}, h('div', { class: 'pkg-name' },
         h('span', { class: 'name', text: p.name }),
         p.pinned ? h('span', { class: 'pill pin xs', title: 'Pinned in winget' }, icon('pin'), 'pinned') : null,
-        restartPill(p)),
+        restartPill(p),
+        autoPill(p)),
         p.id !== p.name ? h('div', { class: 'pkg-id mono', text: p.id }) : null),
       h('td', { class: 'mono version', text: p.installed }),
       h('td', { class: 'mono version' }, p.updateAvailable ? h('span', { class: 'newer' }, icon('update'), p.latest) : h('span', { class: 'muted', text: p.latest ?? '—', title: p.latest ? null : 'No newer version known' })),
@@ -273,7 +280,8 @@ function renderCards(groups) {
   h('div', { class: 'card-top' },
     h('span', { class: `source-chip src-${p.source}` }, icon(p.source), SOURCE_LABELS[p.source] ?? p.source),
     p.pinned ? h('span', { class: 'pill pin xs' }, icon('pin'), 'pinned') : null,
-    restartPill(p)),
+    restartPill(p),
+    autoPill(p)),
   h('h3', { class: 'card-title', text: p.name }),
   h('div', { class: 'card-versions mono' },
     h('span', { text: p.installed }),
@@ -297,6 +305,8 @@ function renderHistory() {
         h('strong', { text: e.title }),
         e.fromVersion || e.toVersion ? h('span', { class: 'mono muted small', text: [e.fromVersion, e.toVersion].filter(Boolean).join(' → ') }) : null,
         h('span', { class: `pill xs ${e.succeeded ? 'ok' : 'danger'}`, text: e.succeeded ? actionLabel(e.action) : `Failed (${e.exitCode})` }),
+        e.action === 'auto-update' ? h('span', { class: 'pill info xs', text: 'auto' }) : null,
+        e.restartPending ? h('span', { class: 'pill warn xs', text: 'restart needed' }) : null,
         h('time', { class: 'muted small push', datetime: e.at, text: dateTime(e.at) })),
       e.log?.length ? h('details', { class: 'timeline-log' }, h('summary', { text: 'Output' }), h('pre', { class: 'mono', text: e.log.join('\n') })) : null))));
 }
@@ -523,6 +533,8 @@ initDrawer({
   uninstall,
   pin,
   finishPending,
+  toast,
+  onSettingsChanged: () => render(),
   openFolder,
   find: findPackage,
   history: () => loadHistory(false),
@@ -556,6 +568,7 @@ jobs.onIdle = async () => {
 };
 
 if (state.view === 'history') loadHistory(true).then(render);
+loadSettings().then(render).catch(() => {});
 loadPackages(false);
 setInterval(pollStatus, 60_000);
 setInterval(renderStats, 30_000);

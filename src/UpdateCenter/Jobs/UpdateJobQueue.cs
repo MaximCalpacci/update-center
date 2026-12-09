@@ -60,6 +60,8 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, HistoryStore history,
     private readonly Channel<UpdateJob> _queue = Channel.CreateUnbounded<UpdateJob>();
     private readonly ConcurrentDictionary<string, UpdateJob> _jobs = new();
 
+    public event Action<UpdateJob, int, bool>? JobFinished;
+
     public UpdateJob Enqueue(JobRequest request)
     {
         var job = new UpdateJob(Guid.NewGuid().ToString("N"), request);
@@ -114,6 +116,14 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, HistoryStore history,
             }
             Record(job, exitCode, restartPending > 0);
             job.Finish(exitCode);
+            try
+            {
+                JobFinished?.Invoke(job, exitCode, restartPending > 0);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Handling the end of {Title} failed", job.Title);
+            }
         }
     }
 

@@ -29,6 +29,7 @@ builder.Services.AddSingleton<PackageInsights>();
 builder.Services.AddSingleton<HistoryStore>();
 builder.Services.AddSingleton<SettingsStore>();
 builder.Services.AddSingleton<Notifier>();
+builder.Services.AddSingleton<AutoUpdater>();
 builder.Services.AddSingleton<PathWriter>();
 builder.Services.AddSingleton<ToolScanner>();
 if (!args.Contains("--no-tray"))
@@ -306,6 +307,27 @@ app.MapPost("/api/tools/recycle", (RecycleRequest request, ToolScanner scanner, 
     return Results.Ok();
 });
 
+app.MapPost("/api/auto-update", (AutoUpdateRequest request, PackageCatalog catalog, SettingsStore settings) =>
+{
+    var (source, package) = Lookup(catalog, request.Source, request.Id);
+    if (source is null || package is null)
+    {
+        return UnknownPackage(request.Source, request.Id);
+    }
+    if (request.Enabled && AutoUpdater.Refusal(source.Name, package) is { } refusal)
+    {
+        return Results.BadRequest(new { error = refusal });
+    }
+    var key = AutoUpdater.Key(package);
+    var next = settings.Update(s => s with
+    {
+        AutoUpdate = request.Enabled
+            ? s.AutoUpdate.Append(key).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+            : s.AutoUpdate.Where(k => !string.Equals(k, key, StringComparison.OrdinalIgnoreCase)).ToList(),
+    });
+    return Results.Ok(next);
+});
+
 app.MapPost("/api/open-folder", (PackageRequest request, PackageCatalog catalog) =>
 {
     var (_, package) = Lookup(catalog, request.Source, request.Id);
@@ -391,6 +413,8 @@ public sealed record PackageRequest(string Source, string Id);
 public sealed record UpdateAllRequest(string? Source);
 
 public sealed record PinRequest(string Id, bool Pinned);
+
+public sealed record AutoUpdateRequest(string Source, string Id, bool Enabled);
 
 public sealed record PathFixRequest(string Scope, string Raw, IReadOnlyList<int>? RemoveIndexes);
 
