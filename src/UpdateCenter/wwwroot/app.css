@@ -533,3 +533,13 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 .auto-update { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius-sm); }
 .nav-item.not-installed { opacity: 0.55; }
 .nav-item.not-installed .nav-count { font-size: 10px; }
+.install-results { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow-y: auto; min-height: 120px; }
+.install-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm); }
+.install-row:hover { background: var(--surface-2); }
+.install-row.muted { display: flex; }
+.install-main { min-width: 0; }
+.install-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-toggle { cursor: pointer; gap: 6px; }
+.chip-toggle .icon { width: 13px; height: 13px; }
+.chip-toggle:not(.on) { opacity: 0.5; }
+.chip-toggle.on { border-color: var(--border-strong); background: var(--surface-3); }

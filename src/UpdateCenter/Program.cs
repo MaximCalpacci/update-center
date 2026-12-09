@@ -265,21 +265,47 @@ app.MapGet("/api/tools/lookup", async (string name, ToolScanner scanner) =>
         ? Results.BadRequest(new { error = "Give a tool name." })
         : Results.Ok(new { match = await scanner.LookupAsync(name) }));
 
+app.MapGet("/api/search", async (string source, string q, PackageCatalog catalog, ILogger<PackageCatalog> logger, CancellationToken ct) =>
+{
+    if (catalog.FindSource(source) is not ISearchableSource searchable)
+    {
+        return Results.BadRequest(new { error = $"{source} can't be searched." });
+    }
+    var query = q?.Trim() ?? "";
+    if (query.Length is < 2 or > 100 || query.StartsWith('-'))
+    {
+        return Results.BadRequest(new { error = "Search for 2 to 100 characters." });
+    }
+    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+    timeout.CancelAfter(TimeSpan.FromSeconds(15));
+    try
+    {
+        var hits = await searchable.SearchAsync(query, timeout.Token);
+        return Results.Ok(hits.Where(h => PackageIds.IsValid(h.Source, h.Id)).Take(40));
+    }
+    catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or System.ComponentModel.Win32Exception)
+    {
+        logger.LogWarning(ex, "Searching {Source} for {Query} failed", source, query);
+        return Results.BadRequest(new { error = ex is OperationCanceledException ? $"{source} took too long to answer." : $"{source} search failed: {ex.Message}" });
+    }
+});
+
+// The first POST that names a package not in the current list: the per-source id check stands in for that guarantee.
 app.MapPost("/api/install", (InstallRequest request, PackageCatalog catalog, UpdateJobQueue queue) =>
 {
-    if (request.Source != "winget" || catalog.FindSource("winget") is not WingetSource winget)
+    if (catalog.FindSource(request.Source) is not { } source || source is DriverSource)
     {
-        return Results.BadRequest(new { error = "Only winget packages can be installed for now." });
+        return Results.BadRequest(new { error = $"Packages can't be installed from {request.Source}." });
     }
-    if (!PackageIds.IsValid(request.Source, request.Id) || (request.Version is not null && !PackageIds.IsValidVersion(request.Version)))
+    if (!PackageIds.IsValid(source.Name, request.Id) || (request.Version is not null && !PackageIds.IsValidVersion(request.Version)))
     {
-        return Results.BadRequest(new { error = $"Not a valid {request.Source} package id or version." });
+        return Results.BadRequest(new { error = $"Not a valid {source.Name} package id or version." });
     }
-    if (catalog.FindPackage(request.Source, request.Id) is { } installed)
+    if (catalog.FindPackage(source.Name, request.Id) is { } installed)
     {
         return Results.BadRequest(new { error = $"{installed.Name} is already installed." });
     }
-    var job = queue.Enqueue(new JobRequest("install", "winget", $"Install {request.Id}", [winget.InstallCommand(request.Id, request.Version)],
+    var job = queue.Enqueue(new JobRequest("install", source.Name, $"Install {request.Id}", [source.InstallCommand(request.Id, request.Version)],
         request.Id, null, request.Version));
     return Results.Ok(new { jobId = job.Id });
 });

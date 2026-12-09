@@ -50,6 +50,9 @@ public sealed partial class DriverSource : IPackageSource
 
     public IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages) => [];
 
+    public CommandSpec InstallCommand(string id, string? version) =>
+        throw new NotSupportedException("Drivers come from Windows Update, not from Update Center.");
+
     public CommandSpec UninstallCommand(PackageInfo package) =>
         throw new NotSupportedException("Drivers are not removed from Update Center.");
 

@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace UpdateCenter.Sources;
 
-public sealed partial class CargoSource(HttpClient http) : IPackageSource
+public sealed partial class CargoSource(HttpClient http) : IPackageSource, ISearchableSource
 {
     public string Name => "cargo";
 
@@ -36,6 +36,8 @@ public sealed partial class CargoSource(HttpClient http) : IPackageSource
 
     public CommandSpec InstallCommand(string id, string? version) =>
         new("cargo", ["install", id, "--locked", .. version is null ? Array.Empty<string>() : ["--version", version]]);
+
+    public Task<IReadOnlyList<SearchHit>> SearchAsync(string query, CancellationToken ct) => CratesIo.SearchAsync(http, query, ct);
 
     public async Task<SourceDetails> DetailsAsync(PackageInfo package, CancellationToken ct) =>
         (await CratesIo.GetAsync(http, package.Id, ct))?.Details ?? SourceDetails.Empty;
@@ -131,6 +133,37 @@ public static class CratesIo
         {
             Gate.Release();
         }
+    }
+
+    public static async Task<IReadOnlyList<SearchHit>> SearchAsync(HttpClient http, string query, CancellationToken ct)
+    {
+        await Gate.WaitAsync(ct);
+        try
+        {
+            var wait = _last + TimeSpan.FromSeconds(1) - DateTimeOffset.Now;
+            if (wait > TimeSpan.Zero)
+            {
+                await Task.Delay(wait, ct);
+            }
+            _last = DateTimeOffset.Now;
+            using var response = await http.GetAsync($"https://crates.io/api/v1/crates?q={Uri.EscapeDataString(query)}&per_page=20", ct);
+            response.EnsureSuccessStatusCode();
+            return ParseSearch(await response.Content.ReadAsStringAsync(ct));
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    internal static IReadOnlyList<SearchHit> ParseSearch(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty("crates").EnumerateArray()
+            .Select(c => new SearchHit("cargo", Text(c, "name") ?? "", Text(c, "name") ?? "",
+                Text(c, "max_stable_version") ?? Text(c, "max_version"), Text(c, "description")?.Replace('\n', ' ').Trim()))
+            .Where(h => h.Id.Length > 0)
+            .ToList();
     }
 
     internal static CrateInfo Parse(string json)

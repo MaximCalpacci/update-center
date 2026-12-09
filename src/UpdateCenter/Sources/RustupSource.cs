@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace UpdateCenter.Sources;
 
-public sealed partial class RustupSource : IPackageSource
+public sealed partial class RustupSource : IPackageSource, ISearchableSource
 {
     private static volatile string? _defaultToolchain;
 
@@ -29,6 +29,16 @@ public sealed partial class RustupSource : IPackageSource
     public CommandSpec UninstallCommand(PackageInfo package) => new("rustup", ["toolchain", "uninstall", package.Id]);
 
     public CommandSpec InstallCommand(string id, string? version) => new("rustup", ["toolchain", "install", id]);
+
+    public Task<IReadOnlyList<SearchHit>> SearchAsync(string query, CancellationToken ct)
+    {
+        var q = query.Trim().ToLowerInvariant();
+        IReadOnlyList<SearchHit> hits = Channel().IsMatch(q)
+            ? [new SearchHit(Name, q, $"Rust {q}", null, "Install this toolchain with rustup.")]
+            : new[] { "stable", "beta", "nightly" }.Where(c => c.StartsWith(q, StringComparison.Ordinal))
+                .Select(c => new SearchHit(Name, c, $"Rust {c}", null, "Install this toolchain with rustup.")).ToList();
+        return Task.FromResult(hits);
+    }
 
     public Task<SourceDetails> DetailsAsync(PackageInfo package, CancellationToken ct) =>
         Task.FromResult(new SourceDetails(
@@ -73,6 +83,9 @@ public sealed partial class RustupSource : IPackageSource
             return new PackageInfo("rustup", t.Name, t.Name, installed, status?.Available ?? status?.Current, status?.Available is not null,
                 Location: t.Path, Commands: ["rustc", "cargo", "rustdoc", "rustfmt", "cargo-clippy", "clippy-driver", "cargo-fmt"]);
         }).ToList();
+
+    [GeneratedRegex(@"^(stable|beta|nightly|\d+\.\d+(\.\d+)?)(-[a-z0-9_-]+)?$")]
+    private static partial Regex Channel();
 
     [GeneratedRegex(@"^(?<name>[A-Za-z0-9][A-Za-z0-9._-]*)(?:\s+\((?<flags>[^)]*)\))?(?:\s+(?<path>\S.*))?$")]
     private static partial Regex ToolchainLine();

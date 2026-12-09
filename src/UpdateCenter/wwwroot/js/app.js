@@ -5,6 +5,7 @@ import { confirmDialog, openPalette } from './dialogs.js';
 import { initDrawer, openDrawer, closeDrawer, drawerKey, actionLabel } from './drawer.js';
 import { renderSettings, loadSettings, currentSettings } from './settings.js';
 import { renderTools, loadTools, initTools } from './tools.js';
+import { openInstallDialog } from './install.js';
 
 const $ = id => document.getElementById(id);
 
@@ -417,6 +418,7 @@ function paletteItems() {
     { label: 'Show all packages', icon: 'layers', run: () => setView('all') },
     { label: 'Show history', icon: 'history', run: () => setView('history') },
     { label: 'Open settings', icon: 'settings', run: () => setView('settings') },
+    { label: 'Install a package…', icon: 'plus', run: openInstall },
     { label: 'Find unmanaged tools and check PATH', icon: 'search', run: () => setView('tools') },
     { label: 'Only packages with updates', icon: 'update', run: () => setFilter('updates') },
     { label: 'Toggle console', icon: 'terminal', run: toggleConsole },
@@ -431,6 +433,14 @@ function paletteItems() {
     run: () => { setView(p.source); openDetails(p); },
   }));
   return [...commands, ...packages];
+}
+
+function openInstall() {
+  openInstallDialog({
+    sources: state.results.filter(r => !r.notInstalled && !r.error).map(r => r.source),
+    findPackage: (source, id) => state.results.find(r => r.source === source)?.packages.some(p => p.id.toLowerCase() === id.toLowerCase()),
+    enqueue,
+  });
 }
 
 function setFilter(filter) {
@@ -499,6 +509,8 @@ function initShell() {
   toggleTheme();
 
   $('refresh').replaceChildren(icon('refresh'), h('span', { text: 'Check now' }));
+  $('installOpen').replaceChildren(icon('plus'), h('span', { text: 'Install' }));
+  $('installOpen').addEventListener('click', openInstall);
   $('updateAll').replaceChildren(icon('update'), h('span', { text: 'Update all' }));
   $('paletteOpen').prepend(icon('command'));
   $('searchIcon').replaceWith(icon('search', 'search-icon'));

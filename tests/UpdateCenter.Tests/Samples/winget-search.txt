@@ -1,0 +1,10 @@
+﻿Name             Id                      Version Match
+-------------------------------------------------------------
+IndexSearch      Abyss116.IndexSearch    0.5.0   Tag: ripgrep
+Searchmonkey III Axonara.Searchmonkey    0.4.2   Tag: ripgrep
+RipGrep GNU      BurntSushi.ripgrep.GNU  16.0.0  Tag: ripgrep
+RipGrep MSVC     BurntSushi.ripgrep.MSVC 16.0.0  Tag: ripgrep
+ugrep            Genivia.ugrep           7.8.5   Tag: ripgrep
+Glint            shadijhade.Glint        0.21.0  Tag: ripgrep
+trg              Tokalang.trg            0.22.0  Tag: ripgrep
+scout            willibrandon.scout      0.8.0   Tag: ripgrep

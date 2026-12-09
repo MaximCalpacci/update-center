@@ -4,7 +4,7 @@ using NuGet.Versioning;
 
 namespace UpdateCenter.Sources;
 
-public sealed class DotnetToolSource(HttpClient http) : IPackageSource
+public sealed class DotnetToolSource(HttpClient http) : IPackageSource, ISearchableSource
 {
     private static readonly string StoreRoot =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".dotnet", "tools", ".store");
@@ -33,6 +33,11 @@ public sealed class DotnetToolSource(HttpClient http) : IPackageSource
     }
 
     public CommandSpec UpdateCommand(PackageInfo package) => new("dotnet", ["tool", "update", "-g", package.Id]);
+
+    public CommandSpec InstallCommand(string id, string? version) =>
+        new("dotnet", ["tool", "install", "-g", id, .. version is null ? Array.Empty<string>() : ["--version", version]]);
+
+    public Task<IReadOnlyList<SearchHit>> SearchAsync(string query, CancellationToken ct) => NuGetSearch.SearchToolsAsync(http, query, ct);
 
     public IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages) =>
         packages.Where(p => p.UpdateAvailable).Select(UpdateCommand).ToList();

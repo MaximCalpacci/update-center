@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace UpdateCenter.Sources;
 
-public sealed partial class UvToolSource(HttpClient http) : IPackageSource
+public sealed partial class UvToolSource(HttpClient http) : IPackageSource, ISearchableSource
 {
     public string Name => "uv";
 
@@ -19,6 +19,10 @@ public sealed partial class UvToolSource(HttpClient http) : IPackageSource
     }
 
     public CommandSpec UpdateCommand(PackageInfo package) => new("uv", ["tool", "upgrade", package.Id]);
+
+    public CommandSpec InstallCommand(string id, string? version) => new("uv", ["tool", "install", version is null ? id : $"{id}=={version}"]);
+
+    public Task<IReadOnlyList<SearchHit>> SearchAsync(string query, CancellationToken ct) => PyPi.SearchExactAsync(http, Name, query, ct);
 
     public IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages) =>
         [new("uv", ["tool", "upgrade", "--all"])];

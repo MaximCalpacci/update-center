@@ -12,6 +12,8 @@ public class CatalogTests
         public CommandSpec UpdateCommand(PackageInfo package) => throw new NotSupportedException();
         public IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages) => throw new NotSupportedException();
         public CommandSpec UninstallCommand(PackageInfo package) => throw new NotSupportedException();
+
+        public CommandSpec InstallCommand(string id, string? version) => throw new NotSupportedException();
         public Task<SourceDetails> DetailsAsync(PackageInfo package, CancellationToken ct) => throw new NotSupportedException();
     }
 

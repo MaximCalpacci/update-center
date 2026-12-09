@@ -84,7 +84,11 @@ The list is loaded once and kept in memory. Use Check now to check again. After 
 - The app runs without admin rights. Installers that need admin rights show their own UAC prompt.
 - winget pins (`winget pin add <id> --version 3.*`) show a "pinned" badge. `winget upgrade --all` skips pinned packages.
 - "Latest" means the newest version, even across major versions (for example dotnet-ef 9 -> 11, or Helm 3 -> 4). Pin a package in winget to keep it on a major version.
-- The server listens on 127.0.0.1 only. It accepts only `localhost` and `127.0.0.1` as the host name. It accepts a POST only if the request has the `X-UpdateCenter: 1` header and names a package from the current list.
+- The server listens on 127.0.0.1 only. It accepts only `localhost` and `127.0.0.1` as the host name. It accepts a POST only if the request has the `X-UpdateCenter: 1` header. Updates, deletes and pins must name a package from the current list. Install is the exception: it names a package that isn't installed yet, so the id must match that source's naming rules (for example npm `^(@scope/)?name$` in lowercase, winget `Publisher.Name` without spaces). Versions may use only letters, digits and `.+_-`. Ids and versions are passed as single arguments, so a package name can't add options or commands.
+
+## Install new packages
+
+Install (top right, or "Install a package…" in Ctrl+K) searches winget, the Microsoft Store, npm, pnpm, .NET tools, cargo and Rust toolchains, all at once, with chips to choose sources. pipx and uv find only an exact PyPI name, because PyPI has no search API. Packages that are already installed show a pill instead of the Install button. The install runs as a job like an update, and the list refreshes afterwards.
 
 ## Automatic updates
 

@@ -55,6 +55,9 @@ public sealed partial class PowerShellModuleSource : IPackageSource
     public IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages) =>
         packages.Where(p => p.UpdateAvailable).Select(UpdateCommand).ToList();
 
+    public CommandSpec InstallCommand(string id, string? version) =>
+        PowerShell($"Install-Module -Name {Quote(id)} -Repository PSGallery -Scope CurrentUser -Force -AllowClobber -ErrorAction Stop{(version is null ? "" : $" -RequiredVersion '{version}'")}");
+
     public CommandSpec UninstallCommand(PackageInfo package) =>
         PowerShell($"Uninstall-Module -Name {Quote(package.Id)} -AllVersions -Force -ErrorAction Stop");
 
