@@ -60,6 +60,17 @@ public class ParserTests
     }
 
     [Fact]
+    public void Winget_explains_an_update_that_does_not_fit_the_installed_app()
+    {
+        // Exit code winget returned for Epic Games Launcher, installed per user while winget offers a machine-wide MSI.
+        IPackageSource source = new WingetSource();
+
+        Assert.Contains("pin it", source.ExplainFailure(-1978335189));
+        Assert.Null(source.ExplainFailure(1));
+        Assert.Null(((IPackageSource)new NpmSource(new HttpClient())).ExplainFailure(-1978335189));
+    }
+
+    [Fact]
     public void Winget_upgrade_table_skips_the_summary_line()
     {
         var packages = WingetSource.ParseList(Sample("winget-upgrade.txt"), new HashSet<string>());

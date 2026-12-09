@@ -26,6 +26,7 @@ public sealed class UpdateJob(string id, JobRequest request)
     public DateTimeOffset CreatedAt { get; } = DateTimeOffset.Now;
     public string State { get; private set; } = "queued";
     public int? ExitCode { get; private set; }
+    public string? Hint { get; private set; }
 
     public void Append(string line)
     {
@@ -45,11 +46,12 @@ public sealed class UpdateJob(string id, JobRequest request)
 
     public void MarkRunning() => State = "running";
 
-    public void Finish(int exitCode)
+    public void Finish(int exitCode, string? hint = null)
     {
         lock (_gate)
         {
             ExitCode = exitCode;
+            Hint = hint;
             State = exitCode == 0 ? "succeeded" : "failed";
         }
     }
@@ -98,6 +100,11 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, HistoryStore history,
                 job.Append($"error: {ex.Message}");
                 exitCode = -1;
             }
+            var hint = exitCode == 0 ? null : catalog.FindSource(job.Source)?.ExplainFailure(exitCode);
+            if (hint is not null)
+            {
+                job.Append(hint);
+            }
 
             job.Append("refreshing package list...");
             try
@@ -115,7 +122,7 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, HistoryStore history,
                 job.Append($"Some files are replaced at the next restart ({restartPending}).");
             }
             Record(job, exitCode, restartPending > 0);
-            job.Finish(exitCode);
+            job.Finish(exitCode, hint);
             try
             {
                 JobFinished?.Invoke(job, exitCode, restartPending > 0);

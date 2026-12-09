@@ -16,6 +16,9 @@ public interface IPackageSource
     CommandSpec InstallCommand(string id, string? version);
 
     Task<SourceDetails> DetailsAsync(PackageInfo package, CancellationToken ct);
+
+    // A sentence for the user when a failed command's exit code has a known cause, otherwise null.
+    string? ExplainFailure(int exitCode) => null;
 }
 
 public sealed record SearchHit(string Source, string Id, string Name, string? Version, string? Description);

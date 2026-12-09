@@ -470,7 +470,8 @@ app.MapGet("/api/jobs/{id}/stream", async (string id, UpdateJobQueue queue, Http
         sent += lines.Count;
         if (finished)
         {
-            await context.Response.WriteAsync($"event: done\ndata: {{\"state\":\"{job.State}\",\"exitCode\":{job.ExitCode}}}\n\n", ct);
+            var done = System.Text.Json.JsonSerializer.Serialize(new { state = job.State, exitCode = job.ExitCode, hint = job.Hint });
+            await context.Response.WriteAsync($"event: done\ndata: {done}\n\n", ct);
             break;
         }
         await context.Response.Body.FlushAsync(ct);
