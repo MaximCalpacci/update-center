@@ -2,6 +2,11 @@
 
 All notable changes to Update Center. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The app shows these notes in Settings → About, and once after each upgrade.
 
+## [1.1.1] - 2026-12-09
+
+### Fixed
+- When winget lists a newer version but has no installer that fits how the app is installed, such as Epic Games Launcher installed for one user, the update now says so and suggests pinning, instead of "failed (exit code -1978335189)".
+
 ## [1.1.0] - 2026-12-09
 
 ### Added

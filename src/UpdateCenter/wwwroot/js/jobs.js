@@ -55,7 +55,9 @@ async function drain() {
     const done = await follow(current);
     const results = await jobs.onJobDone(current).catch(() => null);
     for (const key of current.packages) finished.set(key, results?.get(key) ?? (done.state === 'succeeded' ? 'succeeded' : 'failed'));
-    toast(done.state === 'succeeded' ? `${current.title}: done` : `${current.title}: failed (exit code ${done.exitCode})`,
+    toast(done.state === 'succeeded' ? `${current.title}: done`
+      : done.hint ? `${current.title}: ${done.hint}`
+      : `${current.title}: failed (exit code ${done.exitCode})`,
       done.state === 'succeeded' ? 'success' : 'error');
   }
   current = null;

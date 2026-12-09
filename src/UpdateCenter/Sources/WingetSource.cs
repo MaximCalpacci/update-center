@@ -9,7 +9,15 @@ public sealed partial class WingetSource(string wingetSource = "winget") : IPack
 
     private const string UnknownVersion = "Unknown";
 
+    // APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE: winget lists the newer version but none of its installers
+    // can replace this install, such as a machine-wide installer for an app installed for one user.
+    internal const int UpdateNotApplicable = unchecked((int)0x8A15002B);
+
     public string Name => wingetSource;
+
+    public string? ExplainFailure(int exitCode) => exitCode == UpdateNotApplicable
+        ? "Nothing changed: winget has a newer version, but no installer that fits how this app is installed here. If the app updates itself, pin it to stop seeing this update."
+        : null;
 
     public async Task<IReadOnlyList<PackageInfo>> ListAsync(CancellationToken ct)
     {
