@@ -146,6 +146,39 @@ app.MapPost("/api/pin", (PinRequest request, PackageCatalog catalog, UpdateJobQu
     return Results.Ok(new { jobId = job.Id });
 });
 
+app.MapPost("/api/finish-pending", (PackageRequest request, PackageCatalog catalog, UpdateJobQueue queue) =>
+{
+    var (source, package) = Lookup(catalog, request.Source, request.Id);
+    if (source is null || package is null)
+    {
+        return UnknownPackage(request.Source, request.Id);
+    }
+    var pending = PendingRenames.For(PendingRenames.Read(), package.Location);
+    if (pending.Count == 0 || package.Location is not { } location)
+    {
+        return Results.BadRequest(new { error = $"{package.Name} has no files waiting for a restart." });
+    }
+    if (PackageInsights.RunningFrom(location) is { Count: > 0 } running)
+    {
+        return Results.BadRequest(new { error = $"Close {string.Join(", ", running.Select(r => r.Name).Distinct())} first." });
+    }
+
+    string script;
+    try
+    {
+        script = PendingRenames.FinishScript(pending, location);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+    var display = $"finish {pending.Count} pending file{(pending.Count == 1 ? "" : "s")} in {location}";
+    var command = PendingRenames.NeedsAdmin(location) ? PowerShellScript.Elevated(script, display) : PowerShellScript.Run(script, display);
+    var job = queue.Enqueue(new JobRequest("finish-pending", source.Name, $"Finish pending files for {package.Name}", [command],
+        package.Id, package.Installed));
+    return Results.Ok(new { jobId = job.Id });
+});
+
 app.MapPost("/api/open-folder", (PackageRequest request, PackageCatalog catalog) =>
 {
     var (_, package) = Lookup(catalog, request.Source, request.Id);

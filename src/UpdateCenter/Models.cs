@@ -10,7 +10,8 @@ public sealed record PackageInfo(
     bool Pinned = false,
     string? Location = null,
     IReadOnlyList<string>? Commands = null,
-    string? UpdateRef = null);
+    string? UpdateRef = null,
+    bool RestartPending = false);
 
 public sealed record SourceResult(string Source, IReadOnlyList<PackageInfo> Packages, string? Error, DateTimeOffset CheckedAt);
 
@@ -41,6 +42,7 @@ public sealed record PackageDetails(
     IReadOnlyList<string> UsedBy,
     bool UsedByComplete,
     IReadOnlyList<RunningProcess> Running,
-    string? ProtectedReason);
+    string? ProtectedReason,
+    IReadOnlyList<PendingRename> PendingFiles);
 
 public sealed record RunningProcess(int Pid, string Name, string Path);

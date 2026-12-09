@@ -515,3 +515,5 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .key-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .key-list li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 13px; }
+.pending-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.pending-list li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: var(--surface-2); border-radius: var(--radius-sm); overflow-wrap: anywhere; }

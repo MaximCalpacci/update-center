@@ -71,7 +71,8 @@ public sealed class PackageInsights
             usedBy,
             usedByComplete,
             await running,
-            ProtectedReason(source.Name, package));
+            ProtectedReason(source.Name, package),
+            PendingRenames.For(PendingRenames.Read(), package.Location));
     }
 
     public void WarmUp()

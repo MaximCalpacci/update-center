@@ -12,7 +12,8 @@ public sealed record HistoryEntry(
     string? ToVersion,
     bool Succeeded,
     int? ExitCode,
-    IReadOnlyList<string> Log);
+    IReadOnlyList<string> Log,
+    bool RestartPending = false);
 
 public sealed class HistoryStore
 {

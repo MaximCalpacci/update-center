@@ -69,6 +69,7 @@ function summary(pkg, details) {
 
   const badges = h('div', { class: 'badges' },
     pkg.pinned ? h('span', { class: 'pill pin' }, icon('pin'), 'Pinned') : null,
+    pkg.restartPending ? h('span', { class: 'pill warn' }, icon('refresh'), 'Restart needed') : null,
     details?.running?.length ? h('span', { class: 'pill warn' }, icon('activity'), 'Running now') : null,
     details?.protectedReason ? h('span', { class: 'pill info' }, icon('shield'), 'Protected') : null);
 
@@ -156,7 +157,28 @@ function sections(pkg, details, history) {
         h('li', {}, icon('activity'), h('span', { class: 'mono', text: `${p.name}` }), h('span', { class: 'muted mono small', text: `PID ${p.pid}` }))))
       : h('p', { class: 'muted', text: pkg.source === 'npm' ? 'Not tracked: npm tools run as node.exe.' : details.location ? 'Not running.' : 'Unknown, no folder reported.' }));
 
-  return [location, about, usage, historySection(pkg, history), dangerSection(pkg, details)];
+  return [pendingSection(pkg, details), location, about, usage, historySection(pkg, history), dangerSection(pkg, details)].filter(Boolean);
+}
+
+function pendingSection(pkg, details) {
+  const files = details.pendingFiles ?? [];
+  if (!files.length) return null;
+  const running = details.running?.length > 0;
+  return section('Waiting for restart',
+    h('p', { class: 'muted small', text: 'The update could not replace these files because they were in use. Windows replaces them at the next restart, or you can finish now.' }),
+    h('ul', { class: 'pending-list' }, files.map(f => h('li', { class: 'mono small' },
+      h('span', { text: shortName(f.source) }),
+      icon('arrow', 'muted'),
+      h('span', { text: f.target ? shortName(f.target) : 'deleted' })))),
+    running
+      ? h('div', { class: 'callout warn' }, icon('activity'), h('span', { text: `Close ${[...new Set(details.running.map(r => r.name))].join(', ')} first.` }))
+      : null,
+    h('div', { class: 'drawer-actions' },
+      busy(button('Finish now', { iconName: 'refresh', kind: 'btn-primary', disabled: running || actions.busy(), onClick: () => actions.finishPending(pkg) }))));
+}
+
+function shortName(path) {
+  return path.split('\\').slice(-2).join('\\');
 }
 
 function driverSections(pkg, details, history) {
@@ -191,5 +213,5 @@ function dangerSection(pkg, details) {
 }
 
 export function actionLabel(action) {
-  return { update: 'Updated', 'update-all': 'Updated all', uninstall: 'Deleted', pin: 'Pinned', unpin: 'Unpinned' }[action] ?? action;
+  return { update: 'Updated', 'update-all': 'Updated all', uninstall: 'Deleted', pin: 'Pinned', unpin: 'Unpinned', 'finish-pending': 'Finished pending files' }[action] ?? action;
 }

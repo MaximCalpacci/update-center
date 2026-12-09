@@ -72,6 +72,12 @@ The list is loaded once and kept in memory. Use Check now to check again. After 
 - "Latest" means the newest version, even across major versions (for example dotnet-ef 9 -> 11, or Helm 3 -> 4). Pin a package in winget to keep it on a major version.
 - The server listens on 127.0.0.1 only. It accepts only `localhost` and `127.0.0.1` as the host name. It accepts a POST only if the request has the `X-UpdateCenter: 1` header and names a package from the current list.
 
+## Restart needed
+
+- When an installer can't replace a file because it is in use, it asks Windows to replace it at the next restart (`PendingFileRenameOperations` in the registry). The update then reports success, but the old file stays until a restart. Update Center reads that list and marks the package "restart needed". The Restart filter shows only those packages, and the job output says how many files are waiting.
+- The package's panel lists the waiting files. Finish now closes the gap without a restart: it moves each new file over the old one (or deletes it), under the package folder only. It needs administrator rights for folders under Program Files or Windows, and it is disabled while one of the package's programs is running.
+- Finish now does not edit the registry list. Windows skips an entry whose source file no longer exists, so the restart does nothing more for those files.
+
 ## Drivers
 
 - Drivers are listed per device, from the drivers installed for this PC's hardware. Drivers that ship with Windows (provider Microsoft) are left out.

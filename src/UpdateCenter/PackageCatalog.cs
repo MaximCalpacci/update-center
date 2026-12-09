@@ -41,7 +41,11 @@ public sealed class PackageCatalog(IEnumerable<IPackageSource> sources, ILogger<
         try
         {
             var packages = await source.ListAsync(ct);
-            _results[source.Name] = new SourceResult(source.Name, packages.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList(), null, DateTimeOffset.Now);
+            var pending = PendingRenames.Read();
+            _results[source.Name] = new SourceResult(source.Name, packages
+                .Select(p => p with { RestartPending = PendingRenames.For(pending, p.Location).Count > 0 })
+                .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList(), null, DateTimeOffset.Now);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {

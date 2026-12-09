@@ -152,6 +152,7 @@ function matches(p) {
   const term = state.search;
   if (state.filter === 'updates' && !p.updateAvailable) return false;
   if (state.filter === 'pinned' && !p.pinned) return false;
+  if (state.filter === 'restart' && !p.restartPending) return false;
   return !term || p.name.toLowerCase().includes(term) || p.id.toLowerCase().includes(term) || p.location?.toLowerCase().includes(term);
 }
 
@@ -206,6 +207,10 @@ function updateControl(p, { small = true } = {}) {
   return button('Update',{ iconName: 'update', kind: 'btn-primary', small, disabled: jobs.running, onClick: e => { e.stopPropagation(); updateOne(p); } });
 }
 
+function restartPill(p) {
+  return p.restartPending ? h('span', { class: 'pill warn xs', title: 'Some files are replaced at the next restart' }, icon('refresh'), 'restart needed') : null;
+}
+
 function deleteButton(p) {
   if (!canDelete(p.source)) return null;
   return button('', { iconName: 'trash', kind: 'btn-ghost danger-hover', small: true, title: `Delete ${p.name}`, disabled: jobs.running, onClick: e => { e.stopPropagation(); uninstall(p); } });
@@ -238,7 +243,8 @@ function renderTable(groups) {
       },
       h('td', {}, h('div', { class: 'pkg-name' },
         h('span', { class: 'name', text: p.name }),
-        p.pinned ? h('span', { class: 'pill pin xs', title: 'Pinned in winget' }, icon('pin'), 'pinned') : null),
+        p.pinned ? h('span', { class: 'pill pin xs', title: 'Pinned in winget' }, icon('pin'), 'pinned') : null,
+        restartPill(p)),
         p.id !== p.name ? h('div', { class: 'pkg-id mono', text: p.id }) : null),
       h('td', { class: 'mono version', text: p.installed }),
       h('td', { class: 'mono version' }, p.updateAvailable ? h('span', { class: 'newer' }, icon('update'), p.latest) : h('span', { class: 'muted', text: p.latest ?? '—', title: p.latest ? null : 'No newer version known' })),
@@ -262,7 +268,8 @@ function renderCards(groups) {
   },
   h('div', { class: 'card-top' },
     h('span', { class: `source-chip src-${p.source}` }, icon(p.source), SOURCE_LABELS[p.source] ?? p.source),
-    p.pinned ? h('span', { class: 'pill pin xs' }, icon('pin'), 'pinned') : null),
+    p.pinned ? h('span', { class: 'pill pin xs' }, icon('pin'), 'pinned') : null,
+    restartPill(p)),
   h('h3', { class: 'card-title', text: p.name }),
   h('div', { class: 'card-versions mono' },
     h('span', { text: p.installed }),
@@ -364,6 +371,10 @@ async function uninstall(p) {
   if (!ok) return;
   enqueue('/api/uninstall', { source: p.source, id: p.id }, `Delete ${p.name}`);
   closeDrawer();
+}
+
+function finishPending(p) {
+  enqueue('/api/finish-pending', { source: p.source, id: p.id }, `Finish pending files for ${p.name}`);
 }
 
 function pin(p, pinned) {
@@ -505,6 +516,7 @@ initDrawer({
   updateControl: p => updateControl(p, { small: false }),
   uninstall,
   pin,
+  finishPending,
   openFolder,
   find: findPackage,
   history: () => loadHistory(false),
