@@ -58,14 +58,14 @@ function summary(pkg, details) {
   const versions = h('div', { class: 'version-block' },
     h('div', {}, h('div', { class: 'label', text: 'Installed' }), h('div', { class: 'mono big', text: pkg.installed || '—' })),
     pkg.updateAvailable ? icon('arrow', 'muted') : null,
-    pkg.updateAvailable ? h('div', {}, h('div', { class: 'label', text: 'Latest' }), h('div', { class: 'mono big accent', text: pkg.latest }))
+    pkg.updateAvailable ? h('div', {}, h('div', { class: 'label', text: 'Latest' }), h('div', { class: `mono big ${pkg.pinned ? '' : 'accent'}`, text: pkg.latest }))
       : pkg.versionUnknown && pkg.latest ? h('div', {}, h('div', { class: 'label', text: 'Offered' }), h('div', { class: 'mono big', text: pkg.latest }))
       : pkg.versionUnknown ? null
       : pkg.latest ? h('span', { class: 'pill ok' }, icon('check'), 'Up to date')
       : h('span', { class: 'pill', title: 'The latest version could not be checked.' }, icon('info'), 'Latest unknown'));
 
   const buttons = h('div', { class: 'drawer-actions' },
-    pkg.updateAvailable || (pkg.versionUnknown && pkg.latest) ? h('span', { class: 'update-slot', 'data-update-slot': '' }, actions.updateControl(pkg)) : null,
+    !pkg.pinned && (pkg.updateAvailable || (pkg.versionUnknown && pkg.latest)) ? h('span', { class: 'update-slot', 'data-update-slot': '' }, actions.updateControl(pkg)) : null,
     pkg.location ? button('Open folder', { iconName: 'folder', onClick: () => actions.openFolder(pkg) }) : null,
     pkg.location ? button('Copy path', { iconName: 'copy', onClick: () => copyText(pkg.location) }) : null,
     pkg.source === 'winget' ? busy(button(pkg.pinned ? 'Unpin' : 'Pin', { iconName: 'pin', disabled: actions.busy(), onClick: () => actions.pin(pkg, !pkg.pinned) })) : null);
@@ -76,13 +76,17 @@ function summary(pkg, details) {
     details?.running?.length ? h('span', { class: 'pill warn' }, icon('activity'), 'Running now') : null,
     details?.protectedReason ? h('span', { class: 'pill info' }, icon('shield'), 'Protected') : null);
 
-  const unknown = pkg.versionUnknown
+  const pinned = pkg.pinned && (pkg.updateAvailable || pkg.latest && pkg.versionUnknown)
+    ? h('div', { class: 'callout info' }, icon('pin'), h('span', { text: `Pinned, so ${pkg.latest} is not installed and is not counted as an update. Unpin to update it.` }))
+    : null;
+
+  const unknown = pkg.versionUnknown && !pinned
     ? h('div', { class: 'callout info' }, icon('info'), h('span', { text: pkg.latest
       ? `This app's installer did not record its version, so winget cannot tell whether ${pkg.latest} is newer. It is not counted as an update. Update anyway reinstalls ${pkg.latest}; the version may still show as unknown afterwards.`
       : "This app's installer did not record its version, so winget cannot compare it." }))
     : null;
 
-  return [versions, badges, unknown, buttons, autoUpdateControl(pkg, details)].filter(Boolean);
+  return [versions, badges, pinned, unknown, buttons, autoUpdateControl(pkg, details)].filter(Boolean);
 }
 
 function autoUpdateControl(pkg, details) {
