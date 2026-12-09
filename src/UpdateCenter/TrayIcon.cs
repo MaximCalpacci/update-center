@@ -58,8 +58,8 @@ public sealed class TrayIcon(PackageCatalog catalog, SettingsStore settings, IHo
             _catalog = catalog;
             _settings = settings;
             _invoker.CreateControl();
-            _plain = LoadIcon("app.ico");
-            _updates = LoadIcon("app-updates.ico");
+            _plain = LoadIcon("tray.ico");
+            _updates = LoadIcon("tray-updates.ico");
 
             _notifications = new ToolStripMenuItem("Notifications") { CheckOnClick = true, Checked = settings.Current.Notifications };
             _notifications.CheckedChanged += (_, _) =>

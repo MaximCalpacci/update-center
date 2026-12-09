@@ -1,3 +1,5 @@
+![Update Center](docs/images/banner.png)
+
 # Update Center
 
 A local web page that lists what's installed through winget, the Microsoft Store, npm and pnpm (global), pipx, uv tools, dotnet global tools and PowerShell modules, with the installed and latest version of each. You can update one package or all of them, or delete a package.
