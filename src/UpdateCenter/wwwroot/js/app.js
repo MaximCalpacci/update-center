@@ -202,7 +202,13 @@ const UPDATE_STATES = {
 
 const hasUpdateControl = p => p.updateAvailable || jobs.packageState(packageKey(p)) !== null;
 
-function updateControl(p, { small = true } = {}) {
+const UNKNOWN_TITLE = 'The installer did not record a version, so winget cannot tell whether a newer one exists.';
+
+function installedCell(p) {
+  return p.versionUnknown ? h('span', { class: 'pill xs', title: UNKNOWN_TITLE }, 'unknown') : p.installed;
+}
+
+function updateControl(p, { small = true, label = 'Update' } = {}) {
   const status = jobs.packageState(packageKey(p));
   if (status === 'failed') {
     return button('Retry', { iconName: 'alert', kind: 'btn-danger', small, title: `Updating ${p.name} failed. Retry`, disabled: jobs.running, onClick: e => { e.stopPropagation(); updateOne(p); } });
@@ -212,7 +218,7 @@ function updateControl(p, { small = true } = {}) {
     return h('span', { class: `update-state ${status} ${small ? 'small' : ''}`, title: `${label} ${p.name}` },
       icon(iconName, iconClass), h('span', { text: label }));
   }
-  return button('Update',{ iconName: 'update', kind: 'btn-primary', small, disabled: jobs.running, onClick: e => { e.stopPropagation(); updateOne(p); } });
+  return button(label, { iconName: 'update', kind: 'btn-primary', small, disabled: jobs.running, onClick: e => { e.stopPropagation(); updateOne(p); } });
 }
 
 const isAuto = p => (currentSettings()?.autoUpdate ?? []).some(k => k.toLowerCase() === packageKey(p).toLowerCase());
@@ -260,8 +266,9 @@ function renderTable(groups) {
         restartPill(p),
         autoPill(p)),
         p.id !== p.name ? h('div', { class: 'pkg-id mono', text: p.id }) : null),
-      h('td', { class: 'mono version', text: p.installed }),
-      h('td', { class: 'mono version' }, p.updateAvailable ? h('span', { class: 'newer' }, icon('update'), p.latest) : h('span', { class: 'muted', text: p.latest ?? '—', title: p.latest ? null : 'No newer version known' })),
+      h('td', { class: 'mono version' }, installedCell(p)),
+      h('td', { class: 'mono version' }, p.updateAvailable ? h('span', { class: 'newer' }, icon('update'), p.latest)
+        : h('span', { class: 'muted', text: p.latest ?? '—', title: p.versionUnknown ? UNKNOWN_TITLE : p.latest ? null : 'No newer version known' })),
       h('td', { class: 'col-location' }, p.location
         ? h('span', { class: 'location mono', title: p.location }, h('span', { text: shortPath(p.location) }),
           button('', { iconName: 'copy', kind: 'btn-ghost', small: true, title: 'Copy path', onClick: e => { e.stopPropagation(); copyText(p.location); } }))
@@ -287,8 +294,9 @@ function renderCards(groups) {
     autoPill(p)),
   h('h3', { class: 'card-title', text: p.name }),
   h('div', { class: 'card-versions mono' },
-    h('span', { text: p.installed }),
+    h('span', {}, installedCell(p)),
     p.updateAvailable ? [icon('arrow', 'muted'), h('span', { class: 'newer', text: p.latest })]
+      : p.versionUnknown ? null
       : p.latest ? h('span', { class: 'pill ok xs' }, icon('check'), 'current') : h('span', { class: 'pill xs', title: 'No newer version known' }, 'no offer')),
   h('div', { class: 'card-location mono muted', title: p.location ?? '', text: p.location ? shortPath(p.location) : 'No folder reported' }),
   h('div', { class: 'card-actions' }, hasUpdateControl(p) ? updateControl(p) : null, deleteButton(p)))));
@@ -538,7 +546,7 @@ initReleaseNotes();
 initConsole();
 initDrawer({
   busy: () => jobs.running,
-  updateControl: p => updateControl(p, { small: false }),
+  updateControl: p => updateControl(p, { small: false, label: p.updateAvailable ? 'Update' : 'Update anyway' }),
   uninstall,
   pin,
   finishPending,
@@ -555,7 +563,7 @@ jobs.onChange(() => {
   const slot = document.querySelector('#drawer [data-update-slot]');
   const [source, ...rest] = drawerKey()?.split('/') ?? [];
   const p = slot && source ? findPackage(source, rest.join('/')) : null;
-  if (p) slot.replaceChildren(updateControl(p, { small: false }));
+  if (p) slot.replaceChildren(updateControl(p, { small: false, label: p.updateAvailable ? 'Update' : 'Update anyway' }));
 });
 jobs.onJobDone = async job => {
   if (!await loadPackages(false)) return null;

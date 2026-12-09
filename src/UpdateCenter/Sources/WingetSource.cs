@@ -7,6 +7,8 @@ public sealed partial class WingetSource(string wingetSource = "winget") : IPack
     private static readonly string[] CommonFlags = ["--accept-source-agreements", "--disable-interactivity"];
     private static readonly string[] UpgradeFlags = ["--accept-package-agreements", .. CommonFlags];
 
+    private const string UnknownVersion = "Unknown";
+
     public string Name => wingetSource;
 
     public async Task<IReadOnlyList<PackageInfo>> ListAsync(CancellationToken ct)
@@ -30,8 +32,10 @@ public sealed partial class WingetSource(string wingetSource = "winget") : IPack
             .ToList();
     }
 
+    // winget will not upgrade a package whose installed version it cannot read unless told to.
     public CommandSpec UpdateCommand(PackageInfo package) =>
-        new("winget", ["upgrade", "--id", package.Id, "--exact", "--source", wingetSource, .. UpgradeFlags]);
+        new("winget", ["upgrade", "--id", package.Id, "--exact", "--source", wingetSource,
+            .. package.VersionUnknown ? ["--include-unknown"] : Array.Empty<string>(), .. UpgradeFlags]);
 
     public IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages) =>
         [new("winget", ["upgrade", "--all", "--source", wingetSource, .. UpgradeFlags])];
@@ -69,15 +73,18 @@ public sealed partial class WingetSource(string wingetSource = "winget") : IPack
             .Select(row =>
             {
                 var available = row.GetValueOrDefault("Available");
-                var hasUpdate = !string.IsNullOrEmpty(available);
+                var offered = !string.IsNullOrEmpty(available);
+                // The installer recorded no version, so winget cannot tell whether the offer is newer.
+                var unknown = string.Equals(row["Version"], UnknownVersion, StringComparison.OrdinalIgnoreCase);
                 return new PackageInfo(
                     source,
                     row["Id"],
                     row["Name"],
                     row["Version"],
-                    hasUpdate ? available : row["Version"],
-                    hasUpdate,
-                    pinnedIds.Contains(row["Id"]));
+                    offered ? available : unknown ? null : row["Version"],
+                    offered && !unknown,
+                    pinnedIds.Contains(row["Id"]),
+                    VersionUnknown: unknown);
             })
             .ToList();
 
