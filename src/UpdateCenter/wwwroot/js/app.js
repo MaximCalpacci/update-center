@@ -456,10 +456,14 @@ function updateBadge(count = allPackages().filter(p => p.updateAvailable && !p.p
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#22C55E';
-  ctx.beginPath(); ctx.roundRect(4, 4, 56, 56, 14); ctx.fill();
-  ctx.strokeStyle = '#052E16'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(32, 46); ctx.lineTo(32, 18); ctx.moveTo(20, 30); ctx.lineTo(32, 18); ctx.lineTo(44, 30); ctx.stroke();
+  const tile = ctx.createLinearGradient(0, 2, 0, 62);
+  tile.addColorStop(0, '#22C55E'); tile.addColorStop(1, '#16A34A');
+  ctx.fillStyle = tile;
+  ctx.beginPath(); ctx.roundRect(2, 2, 60, 60, 13.5); ctx.fill();
+  ctx.save(); ctx.scale(0.5, 0.5);
+  ctx.strokeStyle = '#052E16'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.stroke(new Path2D('M47 41 64 24 81 41 M64 24 V58 M33 61 64 75 95 61 V91 L64 106 33 91 Z M64 75 V106'));
+  ctx.restore();
   if (count) {
     ctx.fillStyle = '#EF4444';
     ctx.beginPath(); ctx.arc(46, 18, 17, 0, Math.PI * 2); ctx.fill();
@@ -496,7 +500,6 @@ function initShell() {
   $('updateAll').replaceChildren(icon('update'), h('span', { text: 'Update all' }));
   $('paletteOpen').prepend(icon('command'));
   $('searchIcon').replaceWith(icon('search', 'search-icon'));
-  $('brandIcon').replaceWith(icon('logo', 'brand-icon'));
   $('drawerClose').replaceChildren(icon('x'));
   $('consoleIcon').replaceWith(icon('terminal'));
   $('consoleChevron').replaceWith(icon('chevron', 'chevron'));
