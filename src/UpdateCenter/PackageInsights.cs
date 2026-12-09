@@ -10,7 +10,7 @@ public sealed class PackageInsights
 {
     private const int MaxFilesForSize = 200_000;
 
-    private static readonly string[] SelfCritical = ["winget/Microsoft.AppInstaller", "winget/astral-sh.uv", "npm/npm"];
+    private static readonly string[] SelfCritical = ["winget/Microsoft.AppInstaller", "winget/astral-sh.uv", "npm/npm", "npm/pnpm", "psmodule/PowerShellGet", "psmodule/PackageManagement"];
     private static readonly string[] SelfCriticalPrefixes = ["winget/OpenJS.NodeJS"];
 
     private readonly PackageCatalog _catalog;
@@ -23,7 +23,18 @@ public sealed class PackageInsights
     {
         _catalog = catalog;
         _logger = logger;
-        catalog.SourceRefreshed += source => _dependencyIndex.TryRemove(source, out _);
+        catalog.SourceRefreshed += source =>
+        {
+            _dependencyIndex.TryRemove(source, out _);
+            if (source == "drivers")
+            {
+                // Driver details carry the Windows Update offer, which can change while the installed version stays the same.
+                foreach (var key in _metadata.Keys.Where(k => k.StartsWith("drivers/", StringComparison.OrdinalIgnoreCase)))
+                {
+                    _metadata.TryRemove(key, out _);
+                }
+            }
+        };
     }
 
     public async Task<PackageDetails> DetailsAsync(IPackageSource source, PackageInfo package, CancellationToken ct)
@@ -73,6 +84,10 @@ public sealed class PackageInsights
 
     public static string? ProtectedReason(string source, PackageInfo package)
     {
+        if (source == "drivers")
+        {
+            return DriverSource.ProtectedReason(package);
+        }
         var key = $"{source}/{package.Id}";
         if (SelfCritical.Contains(key, StringComparer.OrdinalIgnoreCase)
             || SelfCriticalPrefixes.Any(p => key.StartsWith(p, StringComparison.OrdinalIgnoreCase)))

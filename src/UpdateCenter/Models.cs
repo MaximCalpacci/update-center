@@ -9,7 +9,8 @@ public sealed record PackageInfo(
     bool UpdateAvailable,
     bool Pinned = false,
     string? Location = null,
-    IReadOnlyList<string>? Commands = null);
+    IReadOnlyList<string>? Commands = null,
+    string? UpdateRef = null);
 
 public sealed record SourceResult(string Source, IReadOnlyList<PackageInfo> Packages, string? Error, DateTimeOffset CheckedAt);
 

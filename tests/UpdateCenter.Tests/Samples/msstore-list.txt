@@ -1,0 +1,4 @@
+Name             Id           Version      Available    Source
+---------------------------------------------------------------
+Microsoft To Do  9NBLGGH5R558 2.148.123.0  2.150.1.0    msstore
+WhatsApp         9NKSQGP7F2NH 2.2546.3.0                msstore

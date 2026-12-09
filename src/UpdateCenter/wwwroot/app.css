@@ -264,6 +264,12 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 .src-pipx .icon { color: #FACC15; }
 .src-uv .icon { color: #C084FC; }
 .src-dotnet .icon { color: #A78BFA; }
+.src-msstore .icon { color: #38BDF8; }
+.src-pnpm .icon { color: #FB923C; }
+.src-psmodule .icon { color: #2DD4BF; }
+.src-drivers .icon { color: #F472B6; }
+[data-theme="light"] .src-pnpm .icon { color: #C2410C; }
+[data-theme="light"] .src-psmodule .icon { color: #0F766E; }
 [data-theme="light"] .src-pipx .icon { color: #A16207; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 6px; font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }

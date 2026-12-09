@@ -15,11 +15,15 @@ builder.Services.AddHttpClient("registry", c =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd("UpdateCenter/1.0");
 });
 builder.Services.AddSingleton(sp => sp.GetRequiredService<IHttpClientFactory>().CreateClient("registry"));
-builder.Services.AddSingleton<IPackageSource, WingetSource>();
+builder.Services.AddSingleton<IPackageSource>(_ => new WingetSource("winget"));
+builder.Services.AddSingleton<IPackageSource>(_ => new WingetSource("msstore"));
 builder.Services.AddSingleton<IPackageSource, NpmSource>();
 builder.Services.AddSingleton<IPackageSource, PipxSource>();
 builder.Services.AddSingleton<IPackageSource, UvToolSource>();
 builder.Services.AddSingleton<IPackageSource, DotnetToolSource>();
+builder.Services.AddSingleton<IPackageSource, PnpmSource>();
+builder.Services.AddSingleton<IPackageSource, PowerShellModuleSource>();
+builder.Services.AddSingleton<IPackageSource, DriverSource>();
 builder.Services.AddSingleton<PackageCatalog>();
 builder.Services.AddSingleton<PackageInsights>();
 builder.Services.AddSingleton<HistoryStore>();
@@ -83,6 +87,10 @@ app.MapPost("/api/update", (PackageRequest request, PackageCatalog catalog, Upda
     {
         return UnknownPackage(request.Source, request.Id);
     }
+    if (!package.UpdateAvailable && source is DriverSource)
+    {
+        return Results.BadRequest(new { error = $"Windows Update offers no driver update for {package.Name}." });
+    }
     var job = queue.Enqueue(new JobRequest("update", source.Name, $"Update {package.Name}", [source.UpdateCommand(package)],
         package.Id, package.Installed, package.Latest));
     return Results.Ok(new { jobId = job.Id });
@@ -100,8 +108,9 @@ app.MapPost("/api/update-all", (UpdateAllRequest request, PackageCatalog catalog
 
     var jobs = sources
         .Where(s => catalog.Packages(s.Name).Any(p => p.UpdateAvailable && !p.Pinned))
-        .Select(s => queue.Enqueue(new JobRequest("update-all", s.Name, $"Update all {s.Name} packages",
-            s.UpdateAllCommands(catalog.Packages(s.Name)))))
+        .Select(s => (Source: s, Commands: s.UpdateAllCommands(catalog.Packages(s.Name))))
+        .Where(s => s.Commands.Count > 0)
+        .Select(s => queue.Enqueue(new JobRequest("update-all", s.Source.Name, $"Update all {s.Source.Name} packages", s.Commands)))
         .Select(j => new { id = j.Id, source = j.Source })
         .ToList();
     return Results.Ok(new { jobs });

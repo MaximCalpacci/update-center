@@ -1,0 +1,9 @@
+{
+  "typescript": {
+    "current": "5.6.3",
+    "latest": "5.9.2",
+    "wanted": "5.6.3",
+    "isDeprecated": false,
+    "dependencyType": "dependencies"
+  }
+}

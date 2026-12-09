@@ -1,6 +1,6 @@
 # Update Center
 
-A local web page that lists what's installed through winget, npm (global), pipx, uv tools and dotnet global tools, with the installed and latest version of each. You can update one package or all of them, or delete a package.
+A local web page that lists what's installed through winget, the Microsoft Store, npm and pnpm (global), pipx, uv tools, dotnet global tools and PowerShell modules, plus the PC's drivers, with the installed and latest version of each. You can update one package or all of them, or delete a package.
 
 ## What the page shows
 
@@ -12,7 +12,7 @@ A local web page that lists what's installed through winget, npm (global), pipx,
 - A background check for updates. The tab title and icon show how many updates are waiting.
 - Ctrl+K opens a command palette; `/` jumps to search. Dark and light themes.
 
-Some packages can't be deleted from the page because Update Center needs them: the .NET runtime it runs on, winget's App Installer, npm itself, and the winget packages for Node.js and uv (which the npm and uv sources need). Python is not protected because several versions are often installed side by side.
+Some packages can't be deleted from the page because Update Center needs them: the .NET runtime it runs on, winget's App Installer, npm and pnpm, PowerShellGet and PackageManagement, and the winget packages for Node.js and uv (which the npm and uv sources need). Python is not protected because several versions are often installed side by side.
 
 "Used by" for winget needs `winget show` for every installed package. That index is built in the background after start-up, so the panel can say "still indexing" for the first minute.
 
@@ -43,6 +43,10 @@ To keep it running without a terminal, run `.\install-autostart.ps1`. It publish
 | pipx | `pipx list --json` | PyPI JSON API | `pipx upgrade <name>` | `pipx upgrade-all` |
 | uv | `uv tool list` | `uv tool list --outdated` | `uv tool upgrade <name>` | `uv tool upgrade --all` |
 | dotnet | `dotnet tool list -g --format json` | NuGet flat container API, highest stable version | `dotnet tool update -g <id>` | each outdated tool |
+| Microsoft Store | `winget list --source msstore` | `Available` column of the same list | `winget upgrade --id <id> --exact --source msstore` | `winget upgrade --all --source msstore` |
+| pnpm | `pnpm ls -g --depth=0 --json` | `pnpm outdated -g --format json` | `pnpm add -g <name>@latest` | each outdated package |
+| PowerShell | `Get-InstalledModule` | `Find-Module -Repository PSGallery`, one call for all modules | `Update-Module -Name <name> -Force` | each outdated module |
+| drivers | `Win32_PnPSignedDriver`, drivers not from Microsoft | driver updates Windows Update offers | `Scripts\drivers.ps1 -Install <update id>` | not offered |
 
 | Source | Folder | Delete | Details and dependencies |
 |---|---|---|---|
@@ -51,6 +55,10 @@ To keep it running without a terminal, run `.\install-autostart.ps1`. It publish
 | pipx | venv folder from `pipx list --json` | `pipx uninstall <name>` | PyPI JSON API |
 | uv | `uv tool list --show-paths` | `uv tool uninstall <name>` | PyPI JSON API |
 | dotnet | `%USERPROFILE%\.dotnet\tools\.store\<id>` | `dotnet tool uninstall -g <id>` | the package's `.nuspec` on NuGet |
+| Microsoft Store | as winget | `winget uninstall --id <id> --exact --source msstore` | `winget show --source msstore` |
+| pnpm | `path` from `pnpm ls` | `pnpm remove -g <name>` | the package's `package.json` |
+| PowerShell | `InstalledLocation` | `Uninstall-Module -Name <name> -AllVersions -Force` | `Get-InstalledModule` (description, author, project link) |
+| drivers | none | not offered | class, driver date, INF and hardware ID; link to the vendor's download page |
 
 The list is loaded once and kept in memory. Use Check now to check again. After a job finishes, the app lists that source again.
 
@@ -61,6 +69,20 @@ The list is loaded once and kept in memory. Use Check now to check again. After 
 - winget pins (`winget pin add <id> --version 3.*`) show a "pinned" badge. `winget upgrade --all` skips pinned packages.
 - "Latest" means the newest version, even across major versions (for example dotnet-ef 9 -> 11, or Helm 3 -> 4). Pin a package in winget to keep it on a major version.
 - The server listens on 127.0.0.1 only. It accepts only `localhost` and `127.0.0.1` as the host name. It accepts a POST only if the request has the `X-UpdateCenter: 1` header and names a package from the current list.
+
+## Drivers
+
+- Drivers are listed per device, from the drivers installed for this PC's hardware. Drivers that ship with Windows (provider Microsoft) are left out.
+- A newer version is known only when Windows Update offers one. Vendors (NVIDIA, AMD, Intel, Realtek, board makers) have no API for this, and their support sites block scripts, so other drivers show "No update offered" and a link to the vendor's download page. For onboard devices such as Realtek audio and LAN, the link goes to the motherboard's support page (MSI) or a web search for the board.
+- Installing a driver runs `Scripts\drivers.ps1`, which asks for administrator rights (UAC) and downloads and installs the update through the Windows Update API. Its output appears in the console, including whether a restart is needed.
+- There is no Update all for drivers, and drivers can't be deleted: roll back in Device Manager.
+- The BIOS version is shown for reference. Update Center never flashes firmware.
+
+## PowerShell modules
+
+- Only modules installed with `Install-Module` are listed, not the ones that ship with Windows.
+- Modules installed for all users need admin rights to update or delete.
+- `Update-Module` installs the new version next to the old one. Delete removes all versions.
 
 ## Tests
 

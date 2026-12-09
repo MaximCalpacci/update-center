@@ -2,18 +2,20 @@ using System.Text.RegularExpressions;
 
 namespace UpdateCenter.Sources;
 
-public sealed partial class WingetSource : IPackageSource
+public sealed partial class WingetSource(string wingetSource = "winget") : IPackageSource
 {
     private static readonly string[] CommonFlags = ["--accept-source-agreements", "--disable-interactivity"];
     private static readonly string[] UpgradeFlags = ["--accept-package-agreements", .. CommonFlags];
 
-    public string Name => "winget";
+    public string Name => wingetSource;
 
     public async Task<IReadOnlyList<PackageInfo>> ListAsync(CancellationToken ct)
     {
-        var list = ProcessRunner.RunAsync(new CommandSpec("winget", ["list", "--source", "winget", .. CommonFlags]), ct);
-        var pins = ProcessRunner.RunAsync(new CommandSpec("winget", ["pin", "list", .. CommonFlags]), ct);
-        var details = ProcessRunner.RunAsync(new CommandSpec("winget", ["list", "--source", "winget", "--details", .. CommonFlags]), ct);
+        var list = ProcessRunner.RunAsync(new CommandSpec("winget", ["list", "--source", wingetSource, .. CommonFlags]), ct);
+        var pins = wingetSource == "winget"
+            ? ProcessRunner.RunAsync(new CommandSpec("winget", ["pin", "list", .. CommonFlags]), ct)
+            : Task.FromResult(new ProcessResult(0, "", ""));
+        var details = ProcessRunner.RunAsync(new CommandSpec("winget", ["list", "--source", wingetSource, "--details", .. CommonFlags]), ct);
         var listResult = await list;
         if (listResult.ExitCode != 0 && string.IsNullOrWhiteSpace(listResult.Output))
         {
@@ -23,30 +25,30 @@ public sealed partial class WingetSource : IPackageSource
         var locations = ParseDetails((await details).Output)
             .Where(d => d.Value.ContainsKey("Installed Location"))
             .ToDictionary(d => d.Key, d => d.Value["Installed Location"], StringComparer.OrdinalIgnoreCase);
-        return ParseList(listResult.Output, ParsePinnedIds((await pins).Output))
+        return ParseList(listResult.Output, ParsePinnedIds((await pins).Output), wingetSource)
             .Select(p => p with { Location = locations.GetValueOrDefault(p.Id) })
             .ToList();
     }
 
     public CommandSpec UpdateCommand(PackageInfo package) =>
-        new("winget", ["upgrade", "--id", package.Id, "--exact", "--source", "winget", .. UpgradeFlags]);
+        new("winget", ["upgrade", "--id", package.Id, "--exact", "--source", wingetSource, .. UpgradeFlags]);
 
     public IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages) =>
-        [new("winget", ["upgrade", "--all", "--source", "winget", .. UpgradeFlags])];
+        [new("winget", ["upgrade", "--all", "--source", wingetSource, .. UpgradeFlags])];
 
     public CommandSpec UninstallCommand(PackageInfo package) =>
-        new("winget", ["uninstall", "--id", package.Id, "--exact", "--source", "winget", .. CommonFlags]);
+        new("winget", ["uninstall", "--id", package.Id, "--exact", "--source", wingetSource, .. CommonFlags]);
 
     public static CommandSpec PinCommand(string id, bool pin) =>
         new("winget", ["pin", pin ? "add" : "remove", "--id", id, "--exact", "--source", "winget", .. CommonFlags]);
 
     public async Task<SourceDetails> DetailsAsync(PackageInfo package, CancellationToken ct)
     {
-        var result = await ProcessRunner.RunAsync(new CommandSpec("winget", ["show", "--id", package.Id, "--exact", "--source", "winget", .. CommonFlags]), ct);
+        var result = await ProcessRunner.RunAsync(new CommandSpec("winget", ["show", "--id", package.Id, "--exact", "--source", wingetSource, .. CommonFlags]), ct);
         return result.ExitCode == 0 ? ParseShow(result.Output) : SourceDetails.Empty;
     }
 
-    internal static IReadOnlyList<PackageInfo> ParseList(string output, IReadOnlySet<string> pinnedIds) =>
+    internal static IReadOnlyList<PackageInfo> ParseList(string output, IReadOnlySet<string> pinnedIds, string source = "winget") =>
         TableParser.Parse(output)
             .Where(IsPackageRow)
             .Select(row =>
@@ -54,7 +56,7 @@ public sealed partial class WingetSource : IPackageSource
                 var available = row.GetValueOrDefault("Available");
                 var hasUpdate = !string.IsNullOrEmpty(available);
                 return new PackageInfo(
-                    "winget",
+                    source,
                     row["Id"],
                     row["Name"],
                     row["Version"],

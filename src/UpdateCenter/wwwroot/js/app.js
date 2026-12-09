@@ -1,4 +1,4 @@
-import { api, h, button, toast, relativeTime, dateTime, shortPath, copyText, clockFormat, setClockFormat, SOURCE_LABELS } from './lib.js';
+import { api, h, button, toast, relativeTime, dateTime, shortPath, copyText, clockFormat, setClockFormat, SOURCE_LABELS, canUpdateAll, canDelete } from './lib.js';
 import { icon } from './icons.js';
 import { jobs, enqueue, initConsole, toggleConsole } from './jobs.js';
 import { confirmDialog, openPalette } from './dialogs.js';
@@ -103,16 +103,25 @@ function renderStats() {
     h('div', { class: 'stat-sub', text: sub }));
 
   $('stats').replaceChildren(
-    card('Installed', state.loading && !packages.length ? '—' : packages.length, `${state.results.length - errors.length} of ${state.results.length || 5} sources OK`, 'box', errors.length ? 'warn' : ''),
-    card('Updates waiting', state.loading && !packages.length ? '—' : updates, updates ? 'Click Update all to install them' : 'Everything is current', 'update', updates ? 'accent' : 'ok'),
+    card('Installed', state.loading && !packages.length ? '—' : packages.length, `${state.results.length - errors.length} of ${state.results.length || 9} sources OK`, 'box', errors.length ? 'warn' : ''),
+    card('Updates waiting', state.loading && !packages.length ? '—' : updates, updates ? updatesHint(packages) : 'Everything is current', 'update', updates ? 'accent' : 'ok'),
     card('Pinned', pinned, pinned ? 'winget skips these in Update all' : 'No winget pins', 'pin'),
     card('Last checked', relativeTime(state.checkedAt), state.checkedAt ? dateTime(state.checkedAt) : 'Not checked yet', 'clock'));
+}
+
+function updatesHint(packages) {
+  const drivers = packages.filter(p => p.updateAvailable && !canUpdateAll(p.source)).length;
+  if (!drivers) return 'Click Update all to install them';
+  const label = `${drivers} driver update${drivers === 1 ? '' : 's'}`;
+  return drivers === packages.filter(p => p.updateAvailable && !p.pinned).length
+    ? `${label}: install from the driver's row`
+    : `Update all skips the ${label}`;
 }
 
 function renderToolbar() {
   const isHistory = state.view === 'history';
   $('listTools').hidden = isHistory;
-  $('updateAll').disabled = jobs.running || visibleResults().every(r => !r.packages.some(p => p.updateAvailable));
+  $('updateAll').disabled = jobs.running || visibleResults().every(r => !canUpdateAll(r.source) || !r.packages.some(p => p.updateAvailable));
   $('pageTitle').textContent = isHistory ? 'History' : state.view === 'all' ? 'All packages' : SOURCE_LABELS[state.view] ?? state.view;
   $('pageSubtitle').textContent = isHistory
     ? 'Updates, deletes and pins made from Update Center'
@@ -184,6 +193,7 @@ function updateControl(p, { small = true } = {}) {
 }
 
 function deleteButton(p) {
+  if (!canDelete(p.source)) return null;
   return button('', { iconName: 'trash', kind: 'btn-ghost danger-hover', small: true, title: `Delete ${p.name}`, disabled: jobs.running, onClick: e => { e.stopPropagation(); uninstall(p); } });
 }
 
@@ -201,7 +211,7 @@ function renderTable(groups) {
         h('div', { class: 'group-head' },
           h('span', { class: `source-chip src-${group.source}` }, icon(group.source), SOURCE_LABELS[group.source] ?? group.source),
           h('span', { class: 'muted small', text: `${group.packages.length} installed · ${updates.length} update${updates.length === 1 ? '' : 's'}` }),
-          updates.length ? button(`Update all ${updates.length}`, { small: true, kind: 'btn-ghost push', disabled: jobs.running, onClick: () => updateAll(group.source) }) : null))));
+          updates.length && canUpdateAll(group.source) ? button(`Update all ${updates.length}`, { small: true, kind: 'btn-ghost push', disabled: jobs.running, onClick: () => updateAll(group.source) }) : null))));
     }
     for (const p of group.visible) {
       const selected = drawerKey() === `${p.source}/${p.id}`;
@@ -217,7 +227,7 @@ function renderTable(groups) {
         p.pinned ? h('span', { class: 'pill pin xs', title: 'Pinned in winget' }, icon('pin'), 'pinned') : null),
         p.id !== p.name ? h('div', { class: 'pkg-id mono', text: p.id }) : null),
       h('td', { class: 'mono version', text: p.installed }),
-      h('td', { class: 'mono version' }, p.updateAvailable ? h('span', { class: 'newer' }, icon('update'), p.latest) : h('span', { class: 'muted', text: p.latest ?? '' })),
+      h('td', { class: 'mono version' }, p.updateAvailable ? h('span', { class: 'newer' }, icon('update'), p.latest) : h('span', { class: 'muted', text: p.latest ?? '—', title: p.latest ? null : 'No newer version known' })),
       h('td', { class: 'col-location' }, p.location
         ? h('span', { class: 'location mono', title: p.location }, h('span', { text: shortPath(p.location) }),
           button('', { iconName: 'copy', kind: 'btn-ghost', small: true, title: 'Copy path', onClick: e => { e.stopPropagation(); copyText(p.location); } }))
@@ -242,7 +252,8 @@ function renderCards(groups) {
   h('h3', { class: 'card-title', text: p.name }),
   h('div', { class: 'card-versions mono' },
     h('span', { text: p.installed }),
-    p.updateAvailable ? [icon('arrow', 'muted'), h('span', { class: 'newer', text: p.latest })] : h('span', { class: 'pill ok xs' }, icon('check'), 'current')),
+    p.updateAvailable ? [icon('arrow', 'muted'), h('span', { class: 'newer', text: p.latest })]
+      : p.latest ? h('span', { class: 'pill ok xs' }, icon('check'), 'current') : h('span', { class: 'pill xs', title: 'No newer version known' }, 'no offer')),
   h('div', { class: 'card-location mono muted', title: p.location ?? '', text: p.location ? shortPath(p.location) : 'No folder reported' }),
   h('div', { class: 'card-actions' }, hasUpdateControl(p) ? updateControl(p) : null, deleteButton(p)))));
 }
@@ -282,6 +293,19 @@ function runningNotice(running, verb) {
 }
 
 async function updateOne(p) {
+  if (p.source === 'drivers') {
+    const ok = await confirmDialog({
+      title: `Update the driver for ${p.name}?`,
+      body: h('div', {},
+        h('p', {}, h('span', { class: 'mono', text: `${p.installed} → ${p.latest}` })),
+        h('div', { class: 'callout warn' }, icon('shield'), h('div', {},
+          h('strong', { text: 'Installs from Windows Update with administrator rights' }),
+          h('p', { text: 'Windows asks for permission. The device may stop briefly while the driver changes, and some drivers need a restart. Roll back in Device Manager if it misbehaves.' })))),
+      confirmText: 'Update driver',
+    });
+    if (ok) enqueue('/api/update', { source: p.source, id: p.id }, `Update ${p.name}`, () => [packageKey(p)]);
+    return;
+  }
   const { running } = await inUse(p);
   if (running?.length) {
     const ok = await confirmDialog({
@@ -295,7 +319,7 @@ async function updateOne(p) {
 }
 
 async function updateAll(source) {
-  const updates = state.results.filter(r => !source || r.source === source).flatMap(r => r.packages.filter(p => p.updateAvailable));
+  const updates = state.results.filter(r => (!source || r.source === source) && canUpdateAll(r.source)).flatMap(r => r.packages.filter(p => p.updateAvailable));
   if (!updates.length) return;
   const ok = await confirmDialog({
     title: `Update ${updates.length} package${updates.length === 1 ? '' : 's'}?`,
@@ -316,11 +340,11 @@ async function uninstall(p) {
     title: `Delete ${p.name}?`,
     danger: true,
     body: h('div', {},
-      h('p', {}, 'This runs ', h('code', { text: `${p.source} uninstall` }), ` for ${p.name} ${p.installed}.${p.source === 'winget' ? ' Apps that depend on it may stop working.' : ''}`),
+      h('p', {}, 'This runs ', h('code', { text: `${p.source} uninstall` }), ` for ${p.name} ${p.installed}.${p.source === 'winget' || p.source === 'msstore' ? ' Apps that depend on it may stop working.' : ''}`),
       p.location ? h('div', { class: 'path-box' }, h('code', { class: 'mono', text: p.location })) : null,
       runningNotice(running, 'uninstall')),
     confirmText: 'Delete',
-    requireText: p.source === 'winget' ? p.id : null,
+    requireText: p.source === 'winget' || p.source === 'msstore' ? p.id : null,
     blockedReason: protectedReason,
   });
   if (!ok) return;

@@ -123,7 +123,7 @@ public sealed class NpmSource : IPackageSource
         return new Manifest(commands, dependencies, homepage, Text(root, "license"), Text(root, "description"), author);
     }
 
-    private static Manifest? ReadManifestFile(string location)
+    internal static Manifest? ReadManifestFile(string location)
     {
         try
         {
