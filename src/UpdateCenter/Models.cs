@@ -10,7 +10,8 @@ public sealed record PackageInfo(
     bool Pinned = false,
     string? Location = null,
     IReadOnlyList<string>? Commands = null,
-    bool RestartPending = false);
+    bool RestartPending = false,
+    bool VersionUnknown = false);
 
 public sealed record SourceResult(string Source, IReadOnlyList<PackageInfo> Packages, string? Error, DateTimeOffset CheckedAt, bool NotInstalled = false);
 

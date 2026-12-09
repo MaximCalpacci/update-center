@@ -2,6 +2,14 @@
 
 All notable changes to Update Center. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The app shows these notes in Settings → About, and once after each upgrade.
 
+## [1.1.0] - 2026-12-09
+
+### Added
+- Update anyway in a package's details, for winget apps whose installed version is unknown.
+
+### Fixed
+- winget apps whose installer records no version now show "Unknown" instead of a waiting update. They no longer count toward the update badge, notifications or Update all, where winget skipped them anyway.
+
 ## [1.0.1] - 2026-12-09
 
 ### Changed

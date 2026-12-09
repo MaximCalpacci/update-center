@@ -28,6 +28,38 @@ public class ParserTests
     }
 
     [Fact]
+    public void Winget_list_does_not_count_an_offer_for_an_unknown_installed_version_as_an_update()
+    {
+        var packages = WingetSource.ParseList(Sample("winget-list-unknown.txt"), new HashSet<string>());
+
+        var mega = Assert.Single(packages, p => p.Id == "Mega.MEGASync");
+        Assert.True(mega.VersionUnknown);
+        Assert.False(mega.UpdateAvailable);
+        Assert.Equal("6.7.1.0", mega.Latest);
+
+        // winget itself offers these: the installed version is known to be older than the bound.
+        var launcher = Assert.Single(packages, p => p.Id == "Python.Launcher");
+        Assert.False(launcher.VersionUnknown);
+        Assert.True(launcher.UpdateAvailable);
+        Assert.Equal("< 3.14.7", launcher.Installed);
+        Assert.True(Assert.Single(packages, p => p.Id == "Ubisoft.Connect").UpdateAvailable);
+
+        var sevenZip = Assert.Single(packages, p => p.Id == "7zip.7zip");
+        Assert.False(sevenZip.VersionUnknown);
+        Assert.False(sevenZip.UpdateAvailable);
+    }
+
+    [Fact]
+    public void Winget_update_of_an_unknown_version_passes_include_unknown()
+    {
+        var source = new WingetSource();
+        var unknown = new PackageInfo("winget", "Mega.MEGASync", "MEGAsync", "Unknown", "6.7.1.0", false, VersionUnknown: true);
+
+        Assert.Contains("--include-unknown", source.UpdateCommand(unknown).Arguments);
+        Assert.DoesNotContain("--include-unknown", source.UpdateCommand(unknown with { VersionUnknown = false }).Arguments);
+    }
+
+    [Fact]
     public void Winget_upgrade_table_skips_the_summary_line()
     {
         var packages = WingetSource.ParseList(Sample("winget-upgrade.txt"), new HashSet<string>());
