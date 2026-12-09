@@ -2,10 +2,9 @@
 
 All notable changes to Update Center. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The app shows these notes in Settings → About, and once after each upgrade.
 
-## [Unreleased]
+## [1.0.1] - 2026-12-09
 
 ### Changed
-
 - New logo on the page, the tab icon and the app's .exe icon. The tray icon uses the same green tile, with a red dot when updates are waiting.
 
 ## [1.0.0] - 2026-12-09
