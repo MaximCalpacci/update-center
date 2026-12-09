@@ -14,9 +14,9 @@ public sealed record PackageInfo(
 
 public sealed record SourceResult(string Source, IReadOnlyList<PackageInfo> Packages, string? Error, DateTimeOffset CheckedAt);
 
-public sealed record CommandSpec(string FileName, IReadOnlyList<string> Arguments)
+public sealed record CommandSpec(string FileName, IReadOnlyList<string> Arguments, bool Elevated = false, string? Display = null)
 {
-    public override string ToString() => $"{FileName} {string.Join(' ', Arguments)}";
+    public override string ToString() => Display ?? $"{FileName} {string.Join(' ', Arguments)}";
 }
 
 public sealed record SourceDetails(

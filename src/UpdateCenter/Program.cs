@@ -27,6 +27,7 @@ builder.Services.AddSingleton<IPackageSource, DriverSource>();
 builder.Services.AddSingleton<PackageCatalog>();
 builder.Services.AddSingleton<PackageInsights>();
 builder.Services.AddSingleton<HistoryStore>();
+builder.Services.AddSingleton<SettingsStore>();
 builder.Services.AddSingleton<UpdateJobQueue>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateJobQueue>());
 builder.Services.AddOptions<BackgroundCheckOptions>()
@@ -157,6 +158,20 @@ app.MapPost("/api/open-folder", (PackageRequest request, PackageCatalog catalog)
 });
 
 app.MapGet("/api/history", (HistoryStore history) => history.All());
+
+app.MapGet("/api/settings", (SettingsStore settings) => settings.Current);
+
+app.MapGet("/api/about", (SettingsStore settings, HistoryStore history, Microsoft.Extensions.Options.IOptions<BackgroundCheckOptions> check) => new
+{
+    settingsPath = settings.FilePath,
+    historyPath = history.FilePath,
+    backgroundCheckHours = check.Value.IntervalHours,
+});
+
+app.MapPost("/api/settings", (SettingsPatch patch, SettingsStore settings) =>
+    SettingsStore.Validate(patch) is { } error
+        ? Results.BadRequest(new { error })
+        : Results.Ok(settings.Apply(patch)));
 
 app.MapGet("/api/jobs", (UpdateJobQueue queue) =>
     queue.All.Select(j => new { j.Id, j.Action, j.Source, j.PackageId, j.Title, j.State, j.ExitCode, j.CreatedAt }));

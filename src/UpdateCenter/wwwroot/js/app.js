@@ -3,6 +3,7 @@ import { icon } from './icons.js';
 import { jobs, enqueue, initConsole, toggleConsole } from './jobs.js';
 import { confirmDialog, openPalette } from './dialogs.js';
 import { initDrawer, openDrawer, closeDrawer, drawerKey, actionLabel } from './drawer.js';
+import { renderSettings, loadSettings } from './settings.js';
 
 const $ = id => document.getElementById(id);
 
@@ -16,6 +17,17 @@ const state = {
   history: null,
   checkedAt: null,
 };
+
+const LIST_SUBTITLE = 'Installed versions, available updates and where each package lives';
+
+// Views other than a single source. A view with render() replaces the package list and its toolbar.
+const VIEWS = {
+  all: { title: 'All packages', subtitle: LIST_SUBTITLE },
+  history: { title: 'History', subtitle: 'Updates, deletes and pins made from Update Center', render: () => renderHistory() },
+  settings: { title: 'Settings', subtitle: 'How Update Center checks and notifies', render: () => renderSettings(renderContent) },
+};
+
+const viewInfo = view => VIEWS[view] ?? { title: SOURCE_LABELS[view] ?? view, subtitle: LIST_SUBTITLE, source: view };
 
 const allPackages = () => state.results.flatMap(r => r.packages);
 const findPackage = (source, id) => state.results.find(r => r.source === source)?.packages
@@ -57,6 +69,7 @@ function setView(view) {
   state.view = view;
   if (location.hash !== `#/${view}`) history.replaceState(null, '', `#/${view}`);
   if (view === 'history') loadHistory(true).then(render);
+  if (view === 'settings') loadSettings(true).then(render).catch(() => {});
   render();
 }
 
@@ -89,7 +102,8 @@ function renderSidebar() {
     ...state.results.map(r => item(r.source, r.source, SOURCE_LABELS[r.source] ?? r.source, r.packages.length,
       r.packages.filter(p => p.updateAvailable).length, r.error)),
     h('div', { class: 'nav-heading', text: 'Activity' }),
-    item('history', 'history', 'History', null, 0));
+    item('history', 'history', 'History', null, 0),
+    item('settings', 'settings', 'Settings', null, 0));
 }
 
 function renderStats() {
@@ -119,20 +133,19 @@ function updatesHint(packages) {
 }
 
 function renderToolbar() {
-  const isHistory = state.view === 'history';
-  $('listTools').hidden = isHistory;
+  const view = viewInfo(state.view);
+  $('listTools').hidden = Boolean(view.render);
   $('updateAll').disabled = jobs.running || visibleResults().every(r => !canUpdateAll(r.source) || !r.packages.some(p => p.updateAvailable));
-  $('pageTitle').textContent = isHistory ? 'History' : state.view === 'all' ? 'All packages' : SOURCE_LABELS[state.view] ?? state.view;
-  $('pageSubtitle').textContent = isHistory
-    ? 'Updates, deletes and pins made from Update Center'
-    : 'Installed versions, available updates and where each package lives';
+  $('pageTitle').textContent = view.title;
+  $('pageSubtitle').textContent = view.subtitle;
   for (const b of document.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed', String(b.dataset.filter === state.filter));
   for (const b of document.querySelectorAll('[data-layout]')) b.setAttribute('aria-pressed', String(b.dataset.layout === state.layout));
   for (const b of document.querySelectorAll('[data-clock]')) b.setAttribute('aria-pressed', String(b.dataset.clock === clockFormat()));
 }
 
 function visibleResults() {
-  return state.results.filter(r => state.view === 'all' || state.view === 'history' || r.source === state.view);
+  const { source } = viewInfo(state.view);
+  return source ? state.results.filter(r => r.source === source) : state.results;
 }
 
 function matches(p) {
@@ -148,8 +161,9 @@ function renderContent() {
   errors.replaceChildren(...visibleResults().filter(r => r.error && r.error !== 'not loaded').map(r =>
     h('div', { class: 'callout danger' }, icon('alert'), h('span', {}, h('strong', { text: `${r.source}: ` }), r.error))));
 
-  if (state.view === 'history') {
-    content.replaceChildren(renderHistory());
+  const view = viewInfo(state.view);
+  if (view.render) {
+    content.replaceChildren(view.render());
     return;
   }
   if (state.loading && !allPackages().length) {
@@ -367,6 +381,7 @@ function paletteItems() {
     { label: 'Update all', hint: 'Every source', icon: 'update', run: () => updateAll(null) },
     { label: 'Show all packages', icon: 'layers', run: () => setView('all') },
     { label: 'Show history', icon: 'history', run: () => setView('history') },
+    { label: 'Open settings', icon: 'settings', run: () => setView('settings') },
     { label: 'Only packages with updates', icon: 'update', run: () => setFilter('updates') },
     { label: 'Toggle console', icon: 'terminal', run: toggleConsole },
     { label: 'Switch light / dark theme', icon: 'sun', run: toggleTheme },

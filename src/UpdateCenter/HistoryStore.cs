@@ -30,6 +30,8 @@ public sealed class HistoryStore
 
     public HistoryStore(string path) => _path = path;
 
+    public string FilePath => _path;
+
     public IReadOnlyList<HistoryEntry> All()
     {
         lock (_gate)

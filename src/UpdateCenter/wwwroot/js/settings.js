@@ -1,0 +1,69 @@
+import { api, h, button, toast, copyText } from './lib.js';
+import { icon } from './icons.js';
+
+const sections = [];
+let data = null;
+let loading = null;
+
+// Later features add their own cards here; order decides where a card sits on the page.
+export function addSettingsSection(order, render) {
+  sections.push({ order, render });
+  sections.sort((a, b) => a.order - b.order);
+}
+
+export function loadSettings(force = false) {
+  if (data && !force) return Promise.resolve(data);
+  loading ??= Promise.all([api('/api/settings'), api('/api/about')])
+    .then(([settings, about]) => (data = { settings, about }))
+    .finally(() => { loading = null; });
+  return loading;
+}
+
+export const currentSettings = () => data?.settings ?? null;
+
+export async function saveSettings(patch) {
+  const settings = await api('/api/settings', patch);
+  data = { ...(data ?? {}), settings };
+  return settings;
+}
+
+export function renderSettings(rerender) {
+  if (!data) {
+    loadSettings().then(rerender).catch(e => toast(e.message, 'error'));
+    return h('div', { class: 'loading-block' }, h('div', { class: 'skeleton row' }), h('div', { class: 'skeleton row' }));
+  }
+  const context = {
+    ...data,
+    save: async patch => {
+      try { await saveSettings(patch); rerender(); }
+      catch (e) { toast(e.message, 'error'); }
+    },
+  };
+  return h('div', { class: 'settings' }, ...sections.map(s => s.render(context)).filter(Boolean));
+}
+
+export function card(title, iconName, ...content) {
+  return h('section', { class: 'settings-card' }, h('h2', {}, icon(iconName), h('span', { text: title })), ...content);
+}
+
+export function switchControl(label, checked, onChange) {
+  const input = h('input', { type: 'checkbox', role: 'switch', checked: checked || null });
+  input.addEventListener('change', () => onChange(input.checked));
+  return h('label', { class: 'switch' }, input, h('span', { text: label }));
+}
+
+function pathRow(label, path) {
+  return h('div', { class: 'settings-row' },
+    h('div', { class: 'field' }, h('span', { text: label }), h('code', { class: 'mono small', text: path })),
+    button('', { iconName: 'copy', kind: 'btn-ghost', small: true, title: `Copy ${label.toLowerCase()} path`, onClick: () => copyText(path) }));
+}
+
+addSettingsSection(90, ({ about }) => card('Background check', 'clock',
+  h('p', { text: about.backgroundCheckHours > 0
+    ? `Update Center checks every source for updates every ${about.backgroundCheckHours} hour${about.backgroundCheckHours === 1 ? '' : 's'}.`
+    : 'The background check is off.' }),
+  h('p', { class: 'muted small' }, 'Change ', h('code', { text: 'BackgroundCheck:IntervalHours' }), ' in appsettings.json and restart the app.')));
+
+addSettingsSection(100, ({ about }) => card('Files', 'folder',
+  pathRow('Settings', about.settingsPath),
+  pathRow('History', about.historyPath)));

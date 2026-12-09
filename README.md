@@ -24,6 +24,8 @@ Some packages can't be deleted from the page because Update Center needs them: t
 |---|---|---|
 | `BackgroundCheck:IntervalHours` | `4` | How often to check for updates in the background. `0` turns it off. Allowed: 0, or 0.25 to 720. Any other value stops the app at start-up with an error. |
 
+Choices made on the page are saved in `%APPDATA%\UpdateCenter\settings.json`, which survives reinstalls. The Settings view (sidebar, or "Open settings" in Ctrl+K) shows them, along with the background check interval and where the settings and history files are. A settings file that can't be read is renamed to `settings.json.corrupt` and the defaults are used.
+
 ## Run
 
 ```

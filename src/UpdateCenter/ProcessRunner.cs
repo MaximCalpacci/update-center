@@ -24,14 +24,58 @@ public static class ProcessRunner
         return new ProcessResult(process.ExitCode, await output, await error);
     }
 
+    public const int UacCancelled = 1223;
+
     public static async Task<int> StreamAsync(CommandSpec command, Action<string> onLine, CancellationToken ct = default)
     {
+        if (command.Elevated)
+        {
+            return await RunElevatedAsync(command, onLine, ct);
+        }
         using var process = Start(command);
         await Task.WhenAll(
             Pump(process.StandardOutput, onLine, ct),
             Pump(process.StandardError, onLine, ct),
             process.WaitForExitAsync(ct));
         return process.ExitCode;
+    }
+
+    private static async Task<int> RunElevatedAsync(CommandSpec command, Action<string> onLine, CancellationToken ct)
+    {
+        var info = new ProcessStartInfo(command.FileName)
+        {
+            UseShellExecute = true,
+            Verb = "runas",
+            WindowStyle = ProcessWindowStyle.Hidden,
+        };
+        foreach (var argument in command.Arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+
+        Process? process;
+        try
+        {
+            onLine("waiting for the administrator prompt...");
+            process = Process.Start(info);
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == UacCancelled)
+        {
+            onLine("cancelled at the UAC prompt");
+            return -1;
+        }
+        if (process is null)
+        {
+            onLine("could not start the elevated process");
+            return -1;
+        }
+
+        using (process)
+        {
+            await process.WaitForExitAsync(ct);
+            onLine($"ran as administrator, exit code {process.ExitCode}");
+            return process.ExitCode;
+        }
     }
 
     private static Process Start(CommandSpec command)
