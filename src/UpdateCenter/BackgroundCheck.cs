@@ -24,6 +24,7 @@ public sealed class BackgroundCheck(
     PackageCatalog catalog,
     PackageInsights insights,
     UpdateJobQueue jobs,
+    Notifier notifier,
     IOptions<BackgroundCheckOptions> options,
     ILogger<BackgroundCheck> logger) : BackgroundService
 {
@@ -55,8 +56,9 @@ public sealed class BackgroundCheck(
             logger.LogInformation("Background check for updates");
             try
             {
-                await catalog.GetAsync(true, stoppingToken);
+                var results = await catalog.GetAsync(true, stoppingToken);
                 insights.WarmUp();
+                notifier.NotifyUpdates(results.SelectMany(r => r.Packages).Where(p => p.UpdateAvailable && !p.Pinned).ToList());
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {

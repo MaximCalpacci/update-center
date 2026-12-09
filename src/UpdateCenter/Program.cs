@@ -3,7 +3,7 @@ using UpdateCenter;
 using UpdateCenter.Jobs;
 using UpdateCenter.Sources;
 
-const string Url = "http://127.0.0.1:5180";
+const string Url = Browser.Url;
 const string GuardHeader = "X-UpdateCenter";
 
 var builder = WebApplication.CreateBuilder(args);
@@ -28,6 +28,11 @@ builder.Services.AddSingleton<PackageCatalog>();
 builder.Services.AddSingleton<PackageInsights>();
 builder.Services.AddSingleton<HistoryStore>();
 builder.Services.AddSingleton<SettingsStore>();
+builder.Services.AddSingleton<Notifier>();
+if (!args.Contains("--no-tray"))
+{
+    builder.Services.AddHostedService<TrayIcon>();
+}
 builder.Services.AddSingleton<UpdateJobQueue>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateJobQueue>());
 builder.Services.AddOptions<BackgroundCheckOptions>()
@@ -241,9 +246,10 @@ app.MapGet("/api/jobs/{id}/stream", async (string id, UpdateJobQueue queue, Http
 
 app.Lifetime.ApplicationStarted.Register(() =>
 {
+    Microsoft.Toolkit.Uwp.Notifications.ToastNotificationManagerCompat.OnActivated += _ => Browser.Open();
     if (!args.Contains("--no-browser"))
     {
-        Process.Start(new ProcessStartInfo(Url) { UseShellExecute = true });
+        Browser.Open();
     }
 });
 

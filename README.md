@@ -36,6 +36,14 @@ or `dotnet run --project src\UpdateCenter`. The page opens at http://127.0.0.1:5
 
 To keep it running without a terminal, run `.\install-autostart.ps1`. It publishes the app to `%LOCALAPPDATA%\UpdateCenter` and registers a scheduled task that starts it hidden at every logon. Run it again after changing the code. `.\install-autostart.ps1 -Uninstall` removes both.
 
+Update Center needs Windows 10 (2004) or later and the .NET 10 Desktop runtime (`Microsoft.WindowsDesktop.App`, part of the .NET 10 SDK and of the "Desktop Runtime" download).
+
+## Tray icon and notifications
+
+- A tray icon shows while the app runs, including when the scheduled task starts it hidden. Its tooltip says how many updates are waiting, and the icon gets a red dot when there are any. Double-click opens the page. The menu has Open Update Center, Check for updates, Notifications (on or off) and Quit, which stops the app.
+- After each background check, a Windows notification lists the updates found since the last one, for example "3 updates available: yt-dlp, Git, Node.js". Each update is announced once, also across restarts. Clicking the notification opens the page. Check now on the page does not notify.
+- Turn notifications off in Settings or in the tray menu. Add `-- --no-tray` to `dotnet run` to start without the tray icon, for example while developing.
+
 ## Where the versions come from
 
 | Source | Installed | Latest | Update one | Update all |

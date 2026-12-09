@@ -58,6 +58,12 @@ function pathRow(label, path) {
     button('', { iconName: 'copy', kind: 'btn-ghost', small: true, title: `Copy ${label.toLowerCase()} path`, onClick: () => copyText(path) }));
 }
 
+addSettingsSection(10, ({ settings, save }) => card('Notifications', 'bell',
+  h('div', { class: 'settings-row' },
+    h('p', { class: 'muted', text: 'Show a Windows notification when the background check finds new updates. Each update is announced once.' }),
+    switchControl('Notifications', settings.notifications, on => save({ notifications: on }))),
+  h('p', { class: 'muted small', text: 'The tray icon menu has the same switch. Right-click the icon to check for updates or quit.' })));
+
 addSettingsSection(90, ({ about }) => card('Background check', 'clock',
   h('p', { text: about.backgroundCheckHours > 0
     ? `Update Center checks every source for updates every ${about.backgroundCheckHours} hour${about.backgroundCheckHours === 1 ? '' : 's'}.`
