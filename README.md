@@ -1,4 +1,7 @@
-![Update Center](docs/images/banner.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
+  <img alt="Update Center" src="docs/images/banner-light.png">
+</picture>
 
 # Update Center
 
