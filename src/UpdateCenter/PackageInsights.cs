@@ -89,6 +89,10 @@ public sealed class PackageInsights
         {
             return DriverSource.ProtectedReason(package);
         }
+        if (source == "rustup" && RustupSource.ProtectedReason(package) is { } toolchain)
+        {
+            return toolchain;
+        }
         var key = $"{source}/{package.Id}";
         if (SelfCritical.Contains(key, StringComparer.OrdinalIgnoreCase)
             || SelfCriticalPrefixes.Any(p => key.StartsWith(p, StringComparison.OrdinalIgnoreCase)))

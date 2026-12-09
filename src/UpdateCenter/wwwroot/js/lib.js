@@ -101,7 +101,7 @@ export function toast(message, kind = 'info') {
   }, kind === 'error' ? 7000 : 3500);
 }
 
-export const SOURCE_LABELS = { winget: 'winget', msstore: 'Microsoft Store', npm: 'npm', pnpm: 'pnpm', pipx: 'pipx', uv: 'uv', dotnet: '.NET tools', psmodule: 'PowerShell', drivers: 'Drivers', path: 'PATH', tools: 'Tools' };
+export const SOURCE_LABELS = { winget: 'winget', msstore: 'Microsoft Store', npm: 'npm', pnpm: 'pnpm', pipx: 'pipx', uv: 'uv', dotnet: '.NET tools', rustup: 'Rust toolchains', cargo: 'cargo', psmodule: 'PowerShell', drivers: 'Drivers', path: 'PATH', tools: 'Tools' };
 
 export const canUpdateAll = source => source !== 'drivers';
 export const canDelete = source => source !== 'drivers';

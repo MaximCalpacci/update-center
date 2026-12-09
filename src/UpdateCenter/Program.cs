@@ -21,6 +21,8 @@ builder.Services.AddSingleton<IPackageSource, NpmSource>();
 builder.Services.AddSingleton<IPackageSource, PipxSource>();
 builder.Services.AddSingleton<IPackageSource, UvToolSource>();
 builder.Services.AddSingleton<IPackageSource, DotnetToolSource>();
+builder.Services.AddSingleton<IPackageSource, RustupSource>();
+builder.Services.AddSingleton<IPackageSource, CargoSource>();
 builder.Services.AddSingleton<IPackageSource, PnpmSource>();
 builder.Services.AddSingleton<IPackageSource, PowerShellModuleSource>();
 builder.Services.AddSingleton<IPackageSource, DriverSource>();

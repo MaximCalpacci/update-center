@@ -1,0 +1,3 @@
+stable-x86_64-pc-windows-msvc - Update available : 1.99.0 (a1b2c3d4e 2026-10-30) -> 1.100.1 (20ddd0171 2026-11-25)
+nightly-x86_64-pc-windows-msvc - Up to date : 1.102.0-nightly (9f8e7d6c5 2026-12-07)
+rustup - Update available : 1.29.3 -> 1.30.0

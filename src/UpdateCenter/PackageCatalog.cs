@@ -50,9 +50,10 @@ public sealed class PackageCatalog(IEnumerable<IPackageSource> sources, ILogger<
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Listing {Source} failed", source.Name);
-            _results[source.Name] = new SourceResult(source.Name, [], ex is System.ComponentModel.Win32Exception
+            var notInstalled = ex is System.ComponentModel.Win32Exception;
+            _results[source.Name] = new SourceResult(source.Name, [], notInstalled
                 ? $"{source.Name} is not installed or not on PATH"
-                : ex.Message, DateTimeOffset.Now);
+                : ex.Message, DateTimeOffset.Now, notInstalled);
         }
         SourceRefreshed?.Invoke(source.Name);
     }

@@ -1,0 +1,9 @@
+cargo-update v13.4.0:
+    cargo-install-update
+    cargo-install-update-config
+mytool v0.1.0 (C:\src\mytool):
+    mytool
+ripgrep v14.1.1:
+    rg.exe
+tokei v12.1.2 (https://github.com/XAMPPRocky/tokei#0a7e1d2c):
+    tokei

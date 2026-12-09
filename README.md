@@ -12,7 +12,9 @@ A local web page that lists what's installed through winget, the Microsoft Store
 - A background check for updates. The tab title and icon show how many updates are waiting.
 - Ctrl+K opens a command palette; `/` jumps to search. Dark and light themes.
 
-Some packages can't be deleted from the page because Update Center needs them: the .NET runtime it runs on, winget's App Installer, npm and pnpm, PowerShellGet and PackageManagement, and the winget packages for Node.js and uv (which the npm and uv sources need). Python is not protected because several versions are often installed side by side.
+Some packages can't be deleted from the page because Update Center needs them: the .NET runtime it runs on, winget's App Installer, npm and pnpm, PowerShellGet and PackageManagement, and the winget packages for Node.js and uv (which the npm and uv sources need). Python is not protected because several versions are often installed side by side. The default Rust toolchain can't be deleted either.
+
+A source whose program isn't installed (for example cargo on a PC without Rust) shows as "not installed" in the sidebar instead of an error.
 
 "Used by" for winget needs `winget show` for every installed package. That index is built in the background after start-up, so the panel can say "still indexing" for the first minute.
 
@@ -54,6 +56,8 @@ Update Center needs Windows 10 (2004) or later and the .NET 10 Desktop runtime (
 | uv | `uv tool list` | `uv tool list --outdated` | `uv tool upgrade <name>` | `uv tool upgrade --all` |
 | dotnet | `dotnet tool list -g --format json` | NuGet flat container API, highest stable version | `dotnet tool update -g <id>` | each outdated tool |
 | Microsoft Store | `winget list --source msstore` | `Available` column of the same list | `winget upgrade --id <id> --exact --source msstore` | `winget upgrade --all --source msstore` |
+| Rust toolchains | `rustup toolchain list -v` | `rustup check` | `rustup update <toolchain>` | `rustup update` |
+| cargo | `cargo install --list` | crates.io API, `max_stable_version` (one request a second, cached for an hour) | `cargo install <name> --locked` | each outdated crate |
 | pnpm | `pnpm ls -g --depth=0 --json` | `pnpm outdated -g --format json` | `pnpm add -g <name>@latest` | each outdated package |
 | PowerShell | `Get-InstalledModule` | `Find-Module -Repository PSGallery`, one call for all modules | `Update-Module -Name <name> -Force` | each outdated module |
 | drivers | `Win32_PnPSignedDriver`, drivers not from Microsoft | driver updates Windows Update offers | `Scripts\drivers.ps1 -Install <update id>` | not offered |
@@ -66,6 +70,8 @@ Update Center needs Windows 10 (2004) or later and the .NET 10 Desktop runtime (
 | uv | `uv tool list --show-paths` | `uv tool uninstall <name>` | PyPI JSON API |
 | dotnet | `%USERPROFILE%\.dotnet\tools\.store\<id>` | `dotnet tool uninstall -g <id>` | the package's `.nuspec` on NuGet |
 | Microsoft Store | as winget | `winget uninstall --id <id> --exact --source msstore` | `winget show --source msstore` |
+| Rust toolchains | the toolchain folder from `rustup toolchain list -v` | `rustup toolchain uninstall <toolchain>` (not the default toolchain) | links to rust-lang.org |
+| cargo | none (`.cargo\bin` is shared) | `cargo uninstall <name>` | crates.io: description, homepage or repository, license |
 | pnpm | `path` from `pnpm ls` | `pnpm remove -g <name>` | the package's `package.json` |
 | PowerShell | `InstalledLocation` | `Uninstall-Module -Name <name> -AllVersions -Force` | `Get-InstalledModule` (description, author, project link) |
 | drivers | none | not offered | class, driver date, INF and hardware ID; link to the vendor's download page |

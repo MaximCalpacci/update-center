@@ -13,7 +13,7 @@ public sealed record PackageInfo(
     string? UpdateRef = null,
     bool RestartPending = false);
 
-public sealed record SourceResult(string Source, IReadOnlyList<PackageInfo> Packages, string? Error, DateTimeOffset CheckedAt);
+public sealed record SourceResult(string Source, IReadOnlyList<PackageInfo> Packages, string? Error, DateTimeOffset CheckedAt, bool NotInstalled = false);
 
 public sealed record CommandSpec(string FileName, IReadOnlyList<string> Arguments, bool Elevated = false, string? Display = null)
 {

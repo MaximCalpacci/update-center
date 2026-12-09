@@ -265,6 +265,8 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 .src-uv .icon { color: #C084FC; }
 .src-dotnet .icon { color: #A78BFA; }
 .src-msstore .icon { color: #38BDF8; }
+.src-rustup .icon, .src-cargo .icon { color: #F97316; }
+[data-theme="light"] .src-rustup .icon, [data-theme="light"] .src-cargo .icon { color: #C2410C; }
 .src-pnpm .icon { color: #FB923C; }
 .src-psmodule .icon { color: #2DD4BF; }
 .src-drivers .icon { color: #F472B6; }
@@ -529,3 +531,5 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 .settings.tools { max-width: 1200px; }
 .tool-version { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .auto-update { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius-sm); }
+.nav-item.not-installed { opacity: 0.55; }
+.nav-item.not-installed .nav-count { font-size: 10px; }

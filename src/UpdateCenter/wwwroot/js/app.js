@@ -87,9 +87,10 @@ function renderSidebar() {
   const nav = $('sourceNav');
   const total = allPackages().length;
   const updates = allPackages().filter(p => p.updateAvailable).length;
-  const item = (view, iconName, label, count, badge, error) => h('button', {
+  const item = (view, iconName, label, count, badge, error, notInstalled = false) => h('button', {
     type: 'button',
-    class: `nav-item ${state.view === view ? 'active' : ''}`,
+    class: `nav-item ${state.view === view ? 'active' : ''} ${notInstalled ? 'not-installed' : ''}`,
+    title: notInstalled ? `${label} is not installed` : null,
     'aria-current': state.view === view ? 'page' : null,
     onClick: () => setView(view),
   },
@@ -102,8 +103,8 @@ function renderSidebar() {
   nav.replaceChildren(
     item('all', 'layers', 'All packages', state.loading && !total ? '…' : total, updates),
     h('div', { class: 'nav-heading', text: 'Sources' }),
-    ...state.results.map(r => item(r.source, r.source, SOURCE_LABELS[r.source] ?? r.source, r.packages.length,
-      r.packages.filter(p => p.updateAvailable).length, r.error)),
+    ...state.results.map(r => item(r.source, r.source, SOURCE_LABELS[r.source] ?? r.source, r.notInstalled ? 'not installed' : r.packages.length,
+      r.packages.filter(p => p.updateAvailable).length, r.notInstalled ? null : r.error, r.notInstalled)),
     h('div', { class: 'nav-heading', text: 'Activity' }),
     item('tools', 'search', 'Tools and PATH', null, 0),
     item('history', 'history', 'History', null, 0),
@@ -114,14 +115,16 @@ function renderStats() {
   const packages = allPackages();
   const updates = packages.filter(p => p.updateAvailable && !p.pinned).length;
   const pinned = packages.filter(p => p.pinned).length;
-  const errors = state.results.filter(r => r.error);
+  const errors = state.results.filter(r => r.error && !r.notInstalled);
+  const notInstalled = state.results.filter(r => r.notInstalled).length;
+  const used = state.results.length - notInstalled;
   const card = (label, value, sub, iconName, tone = '') => h('div', { class: `stat ${tone}` },
     h('div', { class: 'stat-top' }, h('span', { class: 'stat-label', text: label }), icon(iconName)),
     h('div', { class: 'stat-value', text: value }),
     h('div', { class: 'stat-sub', text: sub }));
 
   $('stats').replaceChildren(
-    card('Installed', state.loading && !packages.length ? '—' : packages.length, `${state.results.length - errors.length} of ${state.results.length || 9} sources OK`, 'box', errors.length ? 'warn' : ''),
+    card('Installed', state.loading && !packages.length ? '—' : packages.length, `${used - errors.length} of ${used} sources OK${notInstalled ? `, ${notInstalled} not installed` : ''}`, 'box', errors.length ? 'warn' : ''),
     card('Updates waiting', state.loading && !packages.length ? '—' : updates, updates ? updatesHint(packages) : 'Everything is current', 'update', updates ? 'accent' : 'ok'),
     card('Pinned', pinned, pinned ? 'winget skips these in Update all' : 'No winget pins', 'pin'),
     card('Last checked', relativeTime(state.checkedAt), state.checkedAt ? dateTime(state.checkedAt) : 'Not checked yet', 'clock'));
@@ -163,7 +166,7 @@ function matches(p) {
 function renderContent() {
   const content = $('content');
   const errors = $('errors');
-  errors.replaceChildren(...visibleResults().filter(r => r.error && r.error !== 'not loaded').map(r =>
+  errors.replaceChildren(...visibleResults().filter(r => r.error && r.error !== 'not loaded' && !r.notInstalled).map(r =>
     h('div', { class: 'callout danger' }, icon('alert'), h('span', {}, h('strong', { text: `${r.source}: ` }), r.error))));
 
   const view = viewInfo(state.view);
@@ -177,6 +180,13 @@ function renderContent() {
     return;
   }
 
+  const missing = view.source ? state.results.find(r => r.source === view.source && r.notInstalled) : null;
+  if (missing) {
+    content.replaceChildren(h('div', { class: 'empty' }, icon(missing.source, 'empty-icon'),
+      h('h3', { text: `${view.title} is not installed` }),
+      h('p', { class: 'muted', text: `Update Center could not find ${missing.source} on PATH. Install it, then press Check now.` })));
+    return;
+  }
   const groups = visibleResults().map(r => ({ ...r, visible: r.packages.filter(matches) })).filter(g => g.visible.length);
   if (!groups.length) {
     content.replaceChildren(h('div', { class: 'empty' },
