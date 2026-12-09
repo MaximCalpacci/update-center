@@ -2,6 +2,14 @@
 
 All notable changes to Update Center. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The app shows these notes in Settings → About, and once after each upgrade.
 
+## [1.2.0] - 2026-12-09
+
+### Added
+- A Legend button above the list, also in Ctrl K, that explains every status label and button.
+
+### Fixed
+- Pinned packages no longer show an Update button or count as updates in the sidebar, the Updates filter and Update all. Their newer version shows in grey, and their details say to unpin to update.
+
 ## [1.1.1] - 2026-12-09
 
 ### Fixed

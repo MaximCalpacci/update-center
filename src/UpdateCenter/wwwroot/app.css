@@ -550,3 +550,16 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 .release h3 { display: flex; align-items: baseline; gap: 10px; font-size: 15px; color: var(--text-strong); }
 .release h4 { margin-top: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .release ul { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+
+/* Legend */
+.legend-body { display: flex; flex-direction: column; gap: 20px; max-height: 64vh; overflow-y: auto; padding-right: 4px; }
+.legend-section h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.legend { display: flex; flex-direction: column; margin: 0; }
+.legend-row { display: grid; grid-template-columns: 160px 1fr; gap: 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); }
+.legend-row:first-child { border-top: none; }
+.legend dt { display: flex; align-items: center; }
+.legend dd { margin: 0; font-size: 13px; color: var(--text); }
+.legend .legend-button, .legend .update-state { pointer-events: none; }
+.legend .switch { cursor: default; }
+.legend .switch input:disabled { opacity: 1; cursor: default; }
+@media (max-width: 640px) { .legend-row { grid-template-columns: 1fr; gap: 6px; } }

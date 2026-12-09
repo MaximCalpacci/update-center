@@ -8,6 +8,7 @@ import { renderTools, loadTools, initTools } from './tools.js';
 import { openInstallDialog } from './install.js';
 import { initImportExport, exportList, importList } from './importexport.js';
 import { initReleaseNotes, showReleaseNotes } from './releasenotes.js';
+import { showLegend } from './legend.js';
 
 const $ = id => document.getElementById(id);
 
@@ -35,6 +36,8 @@ const VIEWS = {
 const viewInfo = view => VIEWS[view] ?? { title: SOURCE_LABELS[view] ?? view, subtitle: LIST_SUBTITLE, source: view };
 
 const allPackages = () => state.results.flatMap(r => r.packages);
+// An update the user wants: pinned packages keep their offer, but nothing counts, lists or installs it.
+const waiting = p => p.updateAvailable && !p.pinned;
 const findPackage = (source, id) => state.results.find(r => r.source === source)?.packages
   .find(p => p.id.toLowerCase() === id.toLowerCase() || p.name.toLowerCase() === id.toLowerCase());
 
@@ -89,7 +92,7 @@ function render() {
 function renderSidebar() {
   const nav = $('sourceNav');
   const total = allPackages().length;
-  const updates = allPackages().filter(p => p.updateAvailable).length;
+  const updates = allPackages().filter(waiting).length;
   const item = (view, iconName, label, count, badge, error, notInstalled = false) => h('button', {
     type: 'button',
     class: `nav-item ${state.view === view ? 'active' : ''} ${notInstalled ? 'not-installed' : ''}`,
@@ -107,7 +110,7 @@ function renderSidebar() {
     item('all', 'layers', 'All packages', state.loading && !total ? '…' : total, updates),
     h('div', { class: 'nav-heading', text: 'Sources' }),
     ...state.results.map(r => item(r.source, r.source, SOURCE_LABELS[r.source] ?? r.source, r.notInstalled ? 'not installed' : r.packages.length,
-      r.packages.filter(p => p.updateAvailable).length, r.notInstalled ? null : r.error, r.notInstalled)),
+      r.packages.filter(waiting).length, r.notInstalled ? null : r.error, r.notInstalled)),
     h('div', { class: 'nav-heading', text: 'Activity' }),
     item('tools', 'search', 'Tools and PATH', null, 0),
     item('history', 'history', 'History', null, 0),
@@ -116,7 +119,7 @@ function renderSidebar() {
 
 function renderStats() {
   const packages = allPackages();
-  const updates = packages.filter(p => p.updateAvailable && !p.pinned).length;
+  const updates = packages.filter(waiting).length;
   const pinned = packages.filter(p => p.pinned).length;
   const errors = state.results.filter(r => r.error && !r.notInstalled);
   const notInstalled = state.results.filter(r => r.notInstalled).length;
@@ -136,7 +139,7 @@ function renderStats() {
 function renderToolbar() {
   const view = viewInfo(state.view);
   $('listTools').hidden = Boolean(view.render);
-  $('updateAll').disabled = jobs.running || visibleResults().every(r => !r.packages.some(p => p.updateAvailable));
+  $('updateAll').disabled = jobs.running || visibleResults().every(r => !r.packages.some(waiting));
   $('pageTitle').textContent = view.title;
   $('pageSubtitle').textContent = view.subtitle;
   for (const b of document.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed', String(b.dataset.filter === state.filter));
@@ -151,7 +154,7 @@ function visibleResults() {
 
 function matches(p) {
   const term = state.search;
-  if (state.filter === 'updates' && !p.updateAvailable) return false;
+  if (state.filter === 'updates' && !waiting(p)) return false;
   if (state.filter === 'pinned' && !p.pinned) return false;
   if (state.filter === 'restart' && !p.restartPending) return false;
   return !term || p.name.toLowerCase().includes(term) || p.id.toLowerCase().includes(term) || p.location?.toLowerCase().includes(term);
@@ -200,9 +203,17 @@ const UPDATE_STATES = {
   succeeded: ['check', 'Updated', ''],
 };
 
-const hasUpdateControl = p => p.updateAvailable || jobs.packageState(packageKey(p)) !== null;
+const hasUpdateControl = p => waiting(p) || jobs.packageState(packageKey(p)) !== null;
 
 const UNKNOWN_TITLE = 'The installer did not record a version, so winget cannot tell whether a newer one exists.';
+
+const PINNED_TITLE = 'Pinned, so it is not updated. Unpin it in its details to update.';
+
+function latestTitle(p) {
+  if (p.versionUnknown) return UNKNOWN_TITLE;
+  if (p.pinned && p.updateAvailable) return PINNED_TITLE;
+  return p.latest ? null : 'No newer version known';
+}
 
 function installedCell(p) {
   return p.versionUnknown ? h('span', { class: 'pill xs', title: UNKNOWN_TITLE }, 'unknown') : p.installed;
@@ -243,7 +254,7 @@ function renderTable(groups) {
       h('th', { class: 'col-location', text: 'Location' }), h('th', { class: 'col-actions' }, h('span', { class: 'sr-only', text: 'Actions' })))));
   const body = h('tbody');
   for (const group of groups) {
-    const updates = group.packages.filter(p => p.updateAvailable);
+    const updates = group.packages.filter(waiting);
     if (showSource) {
       body.append(h('tr', { class: 'group-row' }, h('td', { colspan: 5 },
         h('div', { class: 'group-head' },
@@ -254,9 +265,9 @@ function renderTable(groups) {
     for (const p of group.visible) {
       const selected = drawerKey() === `${p.source}/${p.id}`;
       body.append(h('tr', {
-        class: `pkg-row ${selected ? 'selected' : ''} ${p.updateAvailable ? 'has-update' : ''}`,
+        class: `pkg-row ${selected ? 'selected' : ''} ${waiting(p) ? 'has-update' : ''}`,
         tabindex: '0',
-        'aria-label': `${p.name}, installed ${p.installed}${p.updateAvailable ? `, update to ${p.latest}` : ''}`,
+        'aria-label': `${p.name}, installed ${p.installed}${waiting(p) ? `, update to ${p.latest}` : ''}`,
         onClick: () => openDetails(p),
         onKeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetails(p); } },
       },
@@ -267,8 +278,8 @@ function renderTable(groups) {
         autoPill(p)),
         p.id !== p.name ? h('div', { class: 'pkg-id mono', text: p.id }) : null),
       h('td', { class: 'mono version' }, installedCell(p)),
-      h('td', { class: 'mono version' }, p.updateAvailable ? h('span', { class: 'newer' }, icon('update'), p.latest)
-        : h('span', { class: 'muted', text: p.latest ?? '—', title: p.versionUnknown ? UNKNOWN_TITLE : p.latest ? null : 'No newer version known' })),
+      h('td', { class: 'mono version' }, waiting(p) ? h('span', { class: 'newer' }, icon('update'), p.latest)
+        : h('span', { class: 'muted', text: p.latest ?? '—', title: latestTitle(p) })),
       h('td', { class: 'col-location' }, p.location
         ? h('span', { class: 'location mono', title: p.location }, h('span', { text: shortPath(p.location) }),
           button('', { iconName: 'copy', kind: 'btn-ghost', small: true, title: 'Copy path', onClick: e => { e.stopPropagation(); copyText(p.location); } }))
@@ -282,7 +293,7 @@ function renderTable(groups) {
 
 function renderCards(groups) {
   return h('div', { class: 'cards' }, groups.flatMap(g => g.visible).map(p => h('article', {
-    class: `card ${p.updateAvailable ? 'has-update' : ''}`,
+    class: `card ${waiting(p) ? 'has-update' : ''}`,
     tabindex: '0',
     onClick: () => openDetails(p),
     onKeydown: e => { if (e.key === 'Enter') openDetails(p); },
@@ -295,8 +306,9 @@ function renderCards(groups) {
   h('h3', { class: 'card-title', text: p.name }),
   h('div', { class: 'card-versions mono' },
     h('span', {}, installedCell(p)),
-    p.updateAvailable ? [icon('arrow', 'muted'), h('span', { class: 'newer', text: p.latest })]
+    waiting(p) ? [icon('arrow', 'muted'), h('span', { class: 'newer', text: p.latest })]
       : p.versionUnknown ? null
+      : p.pinned && p.updateAvailable ? [icon('arrow', 'muted'), h('span', { class: 'muted', text: p.latest, title: PINNED_TITLE })]
       : p.latest ? h('span', { class: 'pill ok xs' }, icon('check'), 'current') : h('span', { class: 'pill xs', title: 'No newer version known' }, 'no offer')),
   h('div', { class: 'card-location mono muted', title: p.location ?? '', text: p.location ? shortPath(p.location) : 'No folder reported' }),
   h('div', { class: 'card-actions' }, hasUpdateControl(p) ? updateControl(p) : null, deleteButton(p)))));
@@ -352,19 +364,18 @@ async function updateOne(p) {
 }
 
 async function updateAll(source) {
-  const updates = state.results.filter(r => !source || r.source === source).flatMap(r => r.packages.filter(p => p.updateAvailable));
+  const updates = state.results.filter(r => !source || r.source === source).flatMap(r => r.packages.filter(waiting));
   if (!updates.length) return;
   const ok = await confirmDialog({
     title: `Update ${updates.length} package${updates.length === 1 ? '' : 's'}?`,
     body: h('ul', { class: 'confirm-list' }, updates.map(p => h('li', {},
       h('span', { class: `source-chip xs src-${p.source}`, text: p.source }),
       h('span', { class: 'name', text: p.name }),
-      h('span', { class: 'mono muted small push', text: `${p.installed} → ${p.latest}` }),
-      p.pinned ? h('span', { class: 'pill pin xs', title: 'winget skips pinned packages' }, 'skipped, pinned') : null))),
+      h('span', { class: 'mono muted small push', text: `${p.installed} → ${p.latest}` })))),
     confirmText: 'Update all',
   });
   if (ok) enqueue('/api/update-all', { source: source ?? null }, source ? `Update all ${source}` : 'Update all',
-    jobSource => updates.filter(p => p.source === jobSource && !p.pinned).map(packageKey));
+    jobSource => updates.filter(p => p.source === jobSource).map(packageKey));
 }
 
 async function uninstall(p) {
@@ -409,6 +420,7 @@ function paletteItems() {
     { label: 'Export package list', icon: 'download', run: exportList },
     { label: 'Import package list…', icon: 'upload', run: importList },
     { label: 'Show release notes', icon: 'info', run: showReleaseNotes },
+    { label: 'Show legend', hint: 'What labels and buttons mean', icon: 'info', run: showLegend },
     { label: 'Find unmanaged tools and check PATH', icon: 'search', run: () => setView('tools') },
     { label: 'Only packages with updates', icon: 'update', run: () => setFilter('updates') },
     { label: 'Toggle console', icon: 'terminal', run: toggleConsole },
@@ -459,7 +471,7 @@ function toggleTheme() {
 }
 
 let lastBadge = -1;
-function updateBadge(count = allPackages().filter(p => p.updateAvailable && !p.pinned).length) {
+function updateBadge(count = allPackages().filter(waiting).length) {
   document.title = count ? `(${count}) Update Center` : 'Update Center';
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
@@ -507,6 +519,8 @@ function initShell() {
   $('installOpen').addEventListener('click', openInstall);
   $('updateAll').replaceChildren(icon('update'), h('span', { text: 'Update all' }));
   $('paletteOpen').prepend(icon('command'));
+  $('legendOpen').replaceChildren(icon('info'), h('span', { text: 'Legend' }));
+  $('legendOpen').addEventListener('click', showLegend);
   $('searchIcon').replaceWith(icon('search', 'search-icon'));
   $('drawerClose').replaceChildren(icon('x'));
   $('consoleIcon').replaceWith(icon('terminal'));
@@ -546,7 +560,7 @@ initReleaseNotes();
 initConsole();
 initDrawer({
   busy: () => jobs.running,
-  updateControl: p => updateControl(p, { small: false, label: p.updateAvailable ? 'Update' : 'Update anyway' }),
+  updateControl: p => updateControl(p, { small: false, label: p.versionUnknown ? 'Update anyway' : 'Update' }),
   uninstall,
   pin,
   finishPending,
@@ -563,7 +577,7 @@ jobs.onChange(() => {
   const slot = document.querySelector('#drawer [data-update-slot]');
   const [source, ...rest] = drawerKey()?.split('/') ?? [];
   const p = slot && source ? findPackage(source, rest.join('/')) : null;
-  if (p) slot.replaceChildren(updateControl(p, { small: false, label: p.updateAvailable ? 'Update' : 'Update anyway' }));
+  if (p) slot.replaceChildren(updateControl(p, { small: false, label: p.versionUnknown ? 'Update anyway' : 'Update' }));
 });
 jobs.onJobDone = async job => {
   if (!await loadPackages(false)) return null;
