@@ -29,6 +29,58 @@ public class CatalogTests
         Assert.Empty(result.Packages);
     }
 
+    private sealed class FixedSource : IPackageSource
+    {
+        public string Name => "fixed";
+        public Task<IReadOnlyList<PackageInfo>> ListAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<PackageInfo>>([new PackageInfo("fixed", "tool", "Tool", "1.0", "2.0", true, UpdateRef: "ref-1")]);
+        public CommandSpec UpdateCommand(PackageInfo package) => throw new NotSupportedException();
+        public IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages) => throw new NotSupportedException();
+        public CommandSpec UninstallCommand(PackageInfo package) => throw new NotSupportedException();
+        public CommandSpec InstallCommand(string id, string? version) => throw new NotSupportedException();
+        public Task<SourceDetails> DetailsAsync(PackageInfo package, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task A_restarted_catalog_starts_from_the_saved_list()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"uc-cache-{Guid.NewGuid():N}.json");
+        try
+        {
+            await new PackageCatalog([new FixedSource()], NullLogger<PackageCatalog>.Instance, path).GetAsync(refresh: true, CancellationToken.None);
+
+            var restarted = new PackageCatalog([new FixedSource(), new TimingOutSource()], NullLogger<PackageCatalog>.Instance, path);
+
+            Assert.True(restarted.FromCache);
+            Assert.False(restarted.IsLoaded);
+            var package = Assert.Single(restarted.Packages("fixed"));
+            Assert.Equal("2.0", package.Latest);
+            Assert.Equal("ref-1", package.UpdateRef);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void A_corrupt_cache_is_ignored()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"uc-cache-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, "{ not json");
+        try
+        {
+            var catalog = new PackageCatalog([new FixedSource()], NullLogger<PackageCatalog>.Instance, path);
+
+            Assert.False(catalog.FromCache);
+            Assert.Empty(catalog.Packages("fixed"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public async Task A_real_shutdown_still_cancels_the_refresh()
     {

@@ -26,7 +26,8 @@ builder.Services.AddSingleton<IPackageSource, CargoSource>();
 builder.Services.AddSingleton<IPackageSource, PnpmSource>();
 builder.Services.AddSingleton<IPackageSource, PowerShellModuleSource>();
 builder.Services.AddSingleton<IPackageSource, DriverSource>();
-builder.Services.AddSingleton<PackageCatalog>();
+builder.Services.AddSingleton(sp => new PackageCatalog(
+    sp.GetServices<IPackageSource>(), sp.GetRequiredService<ILogger<PackageCatalog>>(), PackageCatalog.DefaultCachePath));
 builder.Services.AddSingleton<PackageInsights>();
 builder.Services.AddSingleton<HistoryStore>();
 builder.Services.AddSingleton<SettingsStore>();

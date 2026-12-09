@@ -528,7 +528,7 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 .path-index { width: 22px; text-align: right; flex: none; }
 .path-raw { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .path-pills { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
-.settings.tools { max-width: 1200px; }
+.settings.tools { max-width: none; }
 .tool-version { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .auto-update { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius-sm); }
 .nav-item.not-installed { opacity: 0.55; }

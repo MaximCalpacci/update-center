@@ -33,7 +33,8 @@ public sealed class BackgroundCheck(
     {
         try
         {
-            await catalog.GetAsync(false, stoppingToken);
+            // A list loaded from the disk cache is shown at once, then replaced by a fresh one here.
+            await catalog.GetAsync(catalog.FromCache, stoppingToken);
             insights.WarmUp();
         }
         catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
