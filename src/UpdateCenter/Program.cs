@@ -356,6 +356,50 @@ app.MapPost("/api/auto-update", (AutoUpdateRequest request, PackageCatalog catal
     return Results.Ok(next);
 });
 
+app.MapGet("/api/export", (PackageCatalog catalog, SettingsStore settings) =>
+{
+    var now = DateTimeOffset.Now;
+    var file = ImportPlanner.Export(catalog.Snapshot(), settings.Current, now);
+    return Results.File(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(file, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true }),
+        "application/json", $"update-center-packages-{now:yyyy-MM-dd}.json");
+});
+
+app.MapPost("/api/import/preview", (ExportFile file, PackageCatalog catalog) =>
+{
+    if (file.Format != ImportPlanner.Format)
+    {
+        return Results.BadRequest(new { error = $"This is not an Update Center package list (format {file.Format ?? "missing"})." });
+    }
+    if (file.Packages is null || file.Packages.Count > ImportPlanner.MaxPackages)
+    {
+        return Results.BadRequest(new { error = $"A package list holds at most {ImportPlanner.MaxPackages} packages." });
+    }
+    return Results.Ok(ImportPlanner.Classify(file.Packages, catalog.Snapshot()));
+});
+
+app.MapPost("/api/import", (ImportRequest request, PackageCatalog catalog, UpdateJobQueue queue, SettingsStore settings) =>
+{
+    if (request.Items is not { Count: > 0 and <= ImportPlanner.MaxPackages })
+    {
+        return Results.BadRequest(new { error = "Choose between 1 and 2000 packages." });
+    }
+    var plan = ImportPlanner.Plan(request.Items, catalog.Snapshot(), catalog.FindSource, request.ExactVersions, request.RestorePins);
+    if (request.RestoreAutoUpdate)
+    {
+        var keys = request.Items.Where(i => i.AutoUpdate && PackageIds.IsValid(i.Source, i.Id) && i.Source != "drivers")
+            .Select(i => $"{i.Source}/{i.Id}").ToList();
+        if (keys.Count > 0)
+        {
+            settings.Update(s => s with { AutoUpdate = s.AutoUpdate.Concat(keys).Distinct(StringComparer.OrdinalIgnoreCase).ToList() });
+        }
+    }
+    var jobs = plan
+        .Select(j => queue.Enqueue(new JobRequest("import", j.Source, $"Import {j.Ids.Count} {j.Source} package{(j.Ids.Count == 1 ? "" : "s")}", j.Commands)))
+        .Select(j => new { id = j.Id, source = j.Source })
+        .ToList();
+    return Results.Ok(new { jobs });
+});
+
 app.MapPost("/api/open-folder", (PackageRequest request, PackageCatalog catalog) =>
 {
     var (_, package) = Lookup(catalog, request.Source, request.Id);
@@ -441,6 +485,8 @@ public sealed record PackageRequest(string Source, string Id);
 public sealed record UpdateAllRequest(string? Source);
 
 public sealed record PinRequest(string Id, bool Pinned);
+
+public sealed record ImportRequest(IReadOnlyList<ImportChoice>? Items, bool ExactVersions, bool RestorePins, bool RestoreAutoUpdate);
 
 public sealed record AutoUpdateRequest(string Source, string Id, bool Enabled);
 

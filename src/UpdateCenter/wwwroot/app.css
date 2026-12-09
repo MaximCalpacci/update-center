@@ -543,3 +543,4 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 .chip-toggle .icon { width: 13px; height: 13px; }
 .chip-toggle:not(.on) { opacity: 0.5; }
 .chip-toggle.on { border-color: var(--border-strong); background: var(--surface-3); }
+.import-options { padding: 12px; background: var(--surface-2); border-radius: var(--radius-sm); }

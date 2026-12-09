@@ -6,6 +6,7 @@ import { initDrawer, openDrawer, closeDrawer, drawerKey, actionLabel } from './d
 import { renderSettings, loadSettings, currentSettings } from './settings.js';
 import { renderTools, loadTools, initTools } from './tools.js';
 import { openInstallDialog } from './install.js';
+import { initImportExport, exportList, importList } from './importexport.js';
 
 const $ = id => document.getElementById(id);
 
@@ -419,6 +420,8 @@ function paletteItems() {
     { label: 'Show history', icon: 'history', run: () => setView('history') },
     { label: 'Open settings', icon: 'settings', run: () => setView('settings') },
     { label: 'Install a package…', icon: 'plus', run: openInstall },
+    { label: 'Export package list', icon: 'download', run: exportList },
+    { label: 'Import package list…', icon: 'upload', run: importList },
     { label: 'Find unmanaged tools and check PATH', icon: 'search', run: () => setView('tools') },
     { label: 'Only packages with updates', icon: 'update', run: () => setFilter('updates') },
     { label: 'Toggle console', icon: 'terminal', run: toggleConsole },
@@ -548,6 +551,7 @@ function initShell() {
 
 initShell();
 initTools({ enqueue });
+initImportExport({ enqueue });
 initConsole();
 initDrawer({
   busy: () => jobs.running,

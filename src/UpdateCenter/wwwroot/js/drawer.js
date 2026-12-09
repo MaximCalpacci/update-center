@@ -229,5 +229,5 @@ function dangerSection(pkg, details) {
 }
 
 export function actionLabel(action) {
-  return { update: 'Updated', 'update-all': 'Updated all', uninstall: 'Deleted', pin: 'Pinned', unpin: 'Unpinned', 'finish-pending': 'Finished pending files', 'auto-update': 'Updated automatically', 'path-fix': 'Cleaned PATH', 'path-restore': 'Restored PATH', recycle: 'Moved to Recycle Bin', install: 'Installed' }[action] ?? action;
+  return { update: 'Updated', 'update-all': 'Updated all', uninstall: 'Deleted', pin: 'Pinned', unpin: 'Unpinned', 'finish-pending': 'Finished pending files', 'auto-update': 'Updated automatically', import: 'Imported', 'path-fix': 'Cleaned PATH', 'path-restore': 'Restored PATH', recycle: 'Moved to Recycle Bin', install: 'Installed' }[action] ?? action;
 }

@@ -86,6 +86,12 @@ The list is loaded once and kept in memory. Use Check now to check again. After 
 - "Latest" means the newest version, even across major versions (for example dotnet-ef 9 -> 11, or Helm 3 -> 4). Pin a package in winget to keep it on a major version.
 - The server listens on 127.0.0.1 only. It accepts only `localhost` and `127.0.0.1` as the host name. It accepts a POST only if the request has the `X-UpdateCenter: 1` header. Updates, deletes and pins must name a package from the current list. Install is the exception: it names a package that isn't installed yet, so the id must match that source's naming rules (for example npm `^(@scope/)?name$` in lowercase, winget `Publisher.Name` without spaces). Versions may use only letters, digits and `.+_-`. Ids and versions are passed as single arguments, so a package name can't add options or commands.
 
+## Export and import
+
+- Settings → Export package list (or Ctrl+K) downloads `update-center-packages-<date>.json` (format `update-center/1`). It holds each package's source, id, name, version, pin and automatic-update choice. It has no folders or PC name, and leaves out drivers and sources that failed to load.
+- Import… reads such a file and shows every entry as not installed here, installed (same or another version), source not available on this PC, or not a valid id. Missing packages are selected. Options: install the exact versions from the file (default: latest), pin winget packages that were pinned, and turn on automatic updates where the file has them. Installed packages are never changed.
+- The import runs one job per source, like Update all, so one source failing doesn't stop the others. A file may hold at most 2,000 packages.
+
 ## Install new packages
 
 Install (top right, or "Install a package…" in Ctrl+K) searches winget, the Microsoft Store, npm, pnpm, .NET tools, cargo and Rust toolchains, all at once, with chips to choose sources. pipx and uv find only an exact PyPI name, because PyPI has no search API. Packages that are already installed show a pill instead of the Install button. The install runs as a job like an update, and the list refreshes afterwards.
