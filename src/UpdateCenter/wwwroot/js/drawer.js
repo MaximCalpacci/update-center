@@ -1,5 +1,6 @@
 import { api, h, button, safeUrl, formatBytes, copyText, dateTime, SOURCE_LABELS } from './lib.js';
 import { icon } from './icons.js';
+import { currentSettings, setCurrentSettings, switchControl } from './settings.js';
 
 let actions = null;
 let currentKey = null;
@@ -59,7 +60,7 @@ function summary(pkg, details) {
     pkg.updateAvailable ? icon('arrow', 'muted') : null,
     pkg.updateAvailable ? h('div', {}, h('div', { class: 'label', text: 'Latest' }), h('div', { class: 'mono big accent', text: pkg.latest }))
       : pkg.latest ? h('span', { class: 'pill ok' }, icon('check'), 'Up to date')
-      : h('span', { class: 'pill', title: pkg.source === 'drivers' ? 'Windows Update offers nothing newer. The vendor site may have a newer version.' : 'The latest version could not be checked.' }, icon('info'), pkg.source === 'drivers' ? 'No update offered' : 'Latest unknown'));
+      : h('span', { class: 'pill', title: 'The latest version could not be checked.' }, icon('info'), 'Latest unknown'));
 
   const buttons = h('div', { class: 'drawer-actions' },
     pkg.updateAvailable ? h('span', { class: 'update-slot', 'data-update-slot': '' }, actions.updateControl(pkg)) : null,
@@ -69,10 +70,26 @@ function summary(pkg, details) {
 
   const badges = h('div', { class: 'badges' },
     pkg.pinned ? h('span', { class: 'pill pin' }, icon('pin'), 'Pinned') : null,
+    pkg.restartPending ? h('span', { class: 'pill warn' }, icon('refresh'), 'Restart needed') : null,
     details?.running?.length ? h('span', { class: 'pill warn' }, icon('activity'), 'Running now') : null,
     details?.protectedReason ? h('span', { class: 'pill info' }, icon('shield'), 'Protected') : null);
 
-  return [versions, badges, buttons];
+  return [versions, badges, buttons, autoUpdateControl(pkg, details)].filter(Boolean);
+}
+
+function autoUpdateControl(pkg, details) {
+  if (!details || details.protectedReason || pkg.pinned) return null;
+  const enabled = (currentSettings()?.autoUpdate ?? []).some(k => k.toLowerCase() === `${pkg.source}/${pkg.id}`.toLowerCase());
+  return h('div', { class: 'auto-update' },
+    switchControl('Update automatically', enabled, async on => {
+      try {
+        setCurrentSettings(await api('/api/auto-update', { source: pkg.source, id: pkg.id, enabled: on }));
+        actions.onSettingsChanged?.();
+      } catch (e) {
+        actions.toast?.(e.message, 'error');
+      }
+    }),
+    h('p', { class: 'muted small', text: 'The background check installs new versions of this package by itself, unless one of its programs is running.' }));
 }
 
 function busy(node) {
@@ -117,8 +134,6 @@ function sections(pkg, details, history) {
   const pathState = details.onPath === true ? h('span', { class: 'pill ok' }, icon('check'), 'On PATH')
     : details.onPath === false ? h('span', { class: 'pill' }, 'Not on PATH') : null;
 
-  if (pkg.source === 'drivers') return driverSections(pkg, details, history);
-
   const location = section('Location',
     details.location
       ? h('div', { class: 'path-box' }, h('code', { class: 'mono', text: details.location }),
@@ -156,17 +171,28 @@ function sections(pkg, details, history) {
         h('li', {}, icon('activity'), h('span', { class: 'mono', text: `${p.name}` }), h('span', { class: 'muted mono small', text: `PID ${p.pid}` }))))
       : h('p', { class: 'muted', text: pkg.source === 'npm' ? 'Not tracked: npm tools run as node.exe.' : details.location ? 'Not running.' : 'Unknown, no folder reported.' }));
 
-  return [location, about, usage, historySection(pkg, history), dangerSection(pkg, details)];
+  return [pendingSection(pkg, details), location, about, usage, historySection(pkg, history), dangerSection(pkg, details)].filter(Boolean);
 }
 
-function driverSections(pkg, details, history) {
-  const meta = details.metadata ?? {};
-  const about = section('Driver',
-    meta.description ? h('p', { class: 'description', text: meta.description }) : null,
-    h('dl', { class: 'facts' },
-      fact('Provider', meta.publisher),
-      fact('Vendor download', meta.homepage ? link(meta.homepage, 'Check vendor site') : null)));
-  return [about, historySection(pkg, history), dangerSection(pkg, details)];
+function pendingSection(pkg, details) {
+  const files = details.pendingFiles ?? [];
+  if (!files.length) return null;
+  const running = details.running?.length > 0;
+  return section('Waiting for restart',
+    h('p', { class: 'muted small', text: 'The update could not replace these files because they were in use. Windows replaces them at the next restart, or you can finish now.' }),
+    h('ul', { class: 'pending-list' }, files.map(f => h('li', { class: 'mono small' },
+      h('span', { text: shortName(f.source) }),
+      icon('arrow', 'muted'),
+      h('span', { text: f.target ? shortName(f.target) : 'deleted' })))),
+    running
+      ? h('div', { class: 'callout warn' }, icon('activity'), h('span', { text: `Close ${[...new Set(details.running.map(r => r.name))].join(', ')} first.` }))
+      : null,
+    h('div', { class: 'drawer-actions' },
+      busy(button('Finish now', { iconName: 'refresh', kind: 'btn-primary', disabled: running || actions.busy(), onClick: () => actions.finishPending(pkg) }))));
+}
+
+function shortName(path) {
+  return path.split('\\').slice(-2).join('\\');
 }
 
 function historySection(pkg, history) {
@@ -191,5 +217,5 @@ function dangerSection(pkg, details) {
 }
 
 export function actionLabel(action) {
-  return { update: 'Updated', 'update-all': 'Updated all', uninstall: 'Deleted', pin: 'Pinned', unpin: 'Unpinned' }[action] ?? action;
+  return { update: 'Updated', 'update-all': 'Updated all', uninstall: 'Deleted', pin: 'Pinned', unpin: 'Unpinned', 'finish-pending': 'Finished pending files', 'auto-update': 'Updated automatically', import: 'Imported', 'path-fix': 'Cleaned PATH', 'path-restore': 'Restored PATH', recycle: 'Moved to Recycle Bin', install: 'Installed' }[action] ?? action;
 }

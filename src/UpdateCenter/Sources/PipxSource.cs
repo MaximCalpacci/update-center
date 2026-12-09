@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace UpdateCenter.Sources;
 
-public sealed class PipxSource(HttpClient http) : IPackageSource
+public sealed class PipxSource(HttpClient http) : IPackageSource, ISearchableSource
 {
     public string Name => "pipx";
 
@@ -30,6 +30,10 @@ public sealed class PipxSource(HttpClient http) : IPackageSource
         [new("pipx", ["upgrade-all"])];
 
     public CommandSpec UninstallCommand(PackageInfo package) => new("pipx", ["uninstall", package.Id]);
+
+    public CommandSpec InstallCommand(string id, string? version) => new("pipx", ["install", version is null ? id : $"{id}=={version}"]);
+
+    public Task<IReadOnlyList<SearchHit>> SearchAsync(string query, CancellationToken ct) => PyPi.SearchExactAsync(http, Name, query, ct);
 
     public Task<SourceDetails> DetailsAsync(PackageInfo package, CancellationToken ct) => PyPi.DetailsAsync(http, package.Id, ct);
 
@@ -65,6 +69,19 @@ public static partial class PyPi
     {
         using var document = await FetchAsync(http, package, ct);
         return document?.RootElement.GetProperty("info").GetProperty("version").GetString();
+    }
+
+    // PyPI has no search API, so only an exact project name is found.
+    public static async Task<IReadOnlyList<SearchHit>> SearchExactAsync(HttpClient http, string source, string query, CancellationToken ct)
+    {
+        using var document = await FetchAsync(http, query.Trim(), ct);
+        if (document is null)
+        {
+            return [];
+        }
+        var info = document.RootElement.GetProperty("info");
+        var name = Text(info, "name") ?? query;
+        return [new SearchHit(source, name, name, Text(info, "version"), Text(info, "summary"))];
     }
 
     public static async Task<SourceDetails> DetailsAsync(HttpClient http, string package, CancellationToken ct)

@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to Update Center. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The app shows these notes in Settings → About, and once after each upgrade.
+
+## [1.0.0] - 2026-12-09
+
+### Added
+- Microsoft Store, pnpm global packages, PowerShell modules, Rust toolchains (rustup) and cargo crates as sources.
+- Search and install new packages from winget, the Microsoft Store, npm, pnpm, .NET tools, cargo and Rust toolchains. pipx and uv find exact PyPI names.
+- Export the package list to a file and import it on another PC, with pins and automatic-update choices.
+- Automatic updates for packages you choose, run by the background check.
+- A tray icon and Windows notifications when new updates are found or a background update finishes.
+- "Restart needed" on packages whose files Windows replaces at the next restart, and Finish now to replace them without one.
+- A Tools view that finds programs on PATH no package manager owns, and a PATH health check that removes missing and duplicate folders, with a backup to restore.
+- A Settings page, and release notes with the app version in the sidebar.
+- The last package list shows at once after a restart while a fresh check runs.
+
+### Changed
+- The app needs Windows and the .NET 10 Desktop runtime, for the tray icon and notifications.
+
+## [0.3.0] - 2026-12-08
+
+### Added
+- A spinner on each package while it updates.
+
+### Fixed
+- Each package's update result is read from the refreshed list.
+- Open folder works when the package path ends in a backslash.
+
+## [0.2.0] - 2026-12-08
+
+### Added
+- A dark dashboard design.
+- A details panel with each package's folder, the programs that use it, and its history.
+- Delete a package.
+
+### Fixed
+- The app keeps running when a registry request times out.
+- Review findings on usage, protection and the details panel.
+
+## [0.1.0] - 2026-12-08
+
+### Added
+- List and update winget, npm, pipx, uv and .NET global tools from a local web page.

@@ -24,6 +24,8 @@ public sealed class BackgroundCheck(
     PackageCatalog catalog,
     PackageInsights insights,
     UpdateJobQueue jobs,
+    Notifier notifier,
+    AutoUpdater autoUpdater,
     IOptions<BackgroundCheckOptions> options,
     ILogger<BackgroundCheck> logger) : BackgroundService
 {
@@ -31,7 +33,8 @@ public sealed class BackgroundCheck(
     {
         try
         {
-            await catalog.GetAsync(false, stoppingToken);
+            // A list loaded from the disk cache is shown at once, then replaced by a fresh one here.
+            await catalog.GetAsync(catalog.FromCache, stoppingToken);
             insights.WarmUp();
         }
         catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
@@ -55,8 +58,12 @@ public sealed class BackgroundCheck(
             logger.LogInformation("Background check for updates");
             try
             {
-                await catalog.GetAsync(true, stoppingToken);
+                var results = await catalog.GetAsync(true, stoppingToken);
                 insights.WarmUp();
+                var automatic = autoUpdater.Run().Select(AutoUpdater.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                notifier.NotifyUpdates(results.SelectMany(r => r.Packages)
+                    .Where(p => p.UpdateAvailable && !p.Pinned && !automatic.Contains(AutoUpdater.Key(p)))
+                    .ToList());
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {

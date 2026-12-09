@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace UpdateCenter.Sources;
 
-public sealed partial class WingetSource(string wingetSource = "winget") : IPackageSource
+public sealed partial class WingetSource(string wingetSource = "winget") : IPackageSource, ISearchableSource
 {
     private static readonly string[] CommonFlags = ["--accept-source-agreements", "--disable-interactivity"];
     private static readonly string[] UpgradeFlags = ["--accept-package-agreements", .. CommonFlags];
@@ -35,6 +35,21 @@ public sealed partial class WingetSource(string wingetSource = "winget") : IPack
 
     public IReadOnlyList<CommandSpec> UpdateAllCommands(IReadOnlyList<PackageInfo> packages) =>
         [new("winget", ["upgrade", "--all", "--source", wingetSource, .. UpgradeFlags])];
+
+    public CommandSpec InstallCommand(string id, string? version) =>
+        new("winget", ["install", "--id", id, "--exact", "--source", wingetSource, .. version is null ? Array.Empty<string>() : ["--version", version], .. UpgradeFlags]);
+
+    public async Task<IReadOnlyList<SearchHit>> SearchAsync(string query, CancellationToken ct)
+    {
+        var result = await ProcessRunner.RunAsync(new CommandSpec("winget", ["search", query, "--source", wingetSource, "--count", "40", .. CommonFlags]), ct);
+        return ParseSearch(result.Output, wingetSource);
+    }
+
+    internal static IReadOnlyList<SearchHit> ParseSearch(string output, string source) =>
+        TableParser.Parse(output)
+            .Where(IsPackageRow)
+            .Select(row => new SearchHit(source, row["Id"], row.GetValueOrDefault("Name") ?? row["Id"], row["Version"], null))
+            .ToList();
 
     public CommandSpec UninstallCommand(PackageInfo package) =>
         new("winget", ["uninstall", "--id", package.Id, "--exact", "--source", wingetSource, .. CommonFlags]);

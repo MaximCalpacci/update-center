@@ -1,0 +1,4 @@
+﻿Name                Id                   Version Match
+-----------------------------------------------------------------------------
+Kubernetes CLI      Kubernetes.kubectl   1.37.4  Command: kubectl
+kubectl-gardenlogin Gardener.gardenlogin 0.12.0  Command: kubectl-gardenlogin

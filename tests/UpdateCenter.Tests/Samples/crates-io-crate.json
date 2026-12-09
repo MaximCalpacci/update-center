@@ -1,0 +1,22 @@
+﻿{
+    "crate":  {
+                  "name":  "ripgrep",
+                  "max_stable_version":  "16.0.0",
+                  "max_version":  "16.0.0",
+                  "newest_version":  "16.0.0",
+                  "description":  "ripgrep is a line-oriented search tool that recursively searches the current\ndirectory for a regex pattern while respecting gitignore rules. ripgrep has\nfirst class support on Windows, macOS and Linux.\n",
+                  "homepage":  null,
+                  "repository":  "https://github.com/BurntSushi/ripgrep",
+                  "documentation":  "https://github.com/BurntSushi/ripgrep"
+              },
+    "versions":  [
+                     {
+                         "num":  "16.0.0",
+                         "license":  "Unlicense OR MIT",
+                         "yanked":  false,
+                         "bin_names":  [
+                                           "rg"
+                                       ]
+                     }
+                 ]
+}

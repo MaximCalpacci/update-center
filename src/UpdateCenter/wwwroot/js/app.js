@@ -1,8 +1,13 @@
-import { api, h, button, toast, relativeTime, dateTime, shortPath, copyText, clockFormat, setClockFormat, SOURCE_LABELS, canUpdateAll, canDelete } from './lib.js';
+import { api, h, button, toast, relativeTime, dateTime, shortPath, copyText, clockFormat, setClockFormat, SOURCE_LABELS } from './lib.js';
 import { icon } from './icons.js';
 import { jobs, enqueue, initConsole, toggleConsole } from './jobs.js';
 import { confirmDialog, openPalette } from './dialogs.js';
 import { initDrawer, openDrawer, closeDrawer, drawerKey, actionLabel } from './drawer.js';
+import { renderSettings, loadSettings, currentSettings } from './settings.js';
+import { renderTools, loadTools, initTools } from './tools.js';
+import { openInstallDialog } from './install.js';
+import { initImportExport, exportList, importList } from './importexport.js';
+import { initReleaseNotes, showReleaseNotes } from './releasenotes.js';
 
 const $ = id => document.getElementById(id);
 
@@ -16,6 +21,18 @@ const state = {
   history: null,
   checkedAt: null,
 };
+
+const LIST_SUBTITLE = 'Installed versions, available updates and where each package lives';
+
+// Views other than a single source. A view with render() replaces the package list and its toolbar.
+const VIEWS = {
+  all: { title: 'All packages', subtitle: LIST_SUBTITLE },
+  history: { title: 'History', subtitle: 'Updates, deletes and pins made from Update Center', render: () => renderHistory() },
+  tools: { title: 'Tools and PATH', subtitle: 'Programs on PATH that no package manager tracks, and PATH entries to clean up', render: () => renderTools(renderContent) },
+  settings: { title: 'Settings', subtitle: 'How Update Center checks and notifies', render: () => renderSettings(renderContent) },
+};
+
+const viewInfo = view => VIEWS[view] ?? { title: SOURCE_LABELS[view] ?? view, subtitle: LIST_SUBTITLE, source: view };
 
 const allPackages = () => state.results.flatMap(r => r.packages);
 const findPackage = (source, id) => state.results.find(r => r.source === source)?.packages
@@ -57,6 +74,8 @@ function setView(view) {
   state.view = view;
   if (location.hash !== `#/${view}`) history.replaceState(null, '', `#/${view}`);
   if (view === 'history') loadHistory(true).then(render);
+  if (view === 'settings') loadSettings(true).then(render).catch(() => {});
+  if (view === 'tools') Promise.all([loadTools(true), loadSettings()]).then(render).catch(e => toast(e.message, 'error'));
   render();
 }
 
@@ -71,9 +90,10 @@ function renderSidebar() {
   const nav = $('sourceNav');
   const total = allPackages().length;
   const updates = allPackages().filter(p => p.updateAvailable).length;
-  const item = (view, iconName, label, count, badge, error) => h('button', {
+  const item = (view, iconName, label, count, badge, error, notInstalled = false) => h('button', {
     type: 'button',
-    class: `nav-item ${state.view === view ? 'active' : ''}`,
+    class: `nav-item ${state.view === view ? 'active' : ''} ${notInstalled ? 'not-installed' : ''}`,
+    title: notInstalled ? `${label} is not installed` : null,
     'aria-current': state.view === view ? 'page' : null,
     onClick: () => setView(view),
   },
@@ -86,70 +106,66 @@ function renderSidebar() {
   nav.replaceChildren(
     item('all', 'layers', 'All packages', state.loading && !total ? '…' : total, updates),
     h('div', { class: 'nav-heading', text: 'Sources' }),
-    ...state.results.map(r => item(r.source, r.source, SOURCE_LABELS[r.source] ?? r.source, r.packages.length,
-      r.packages.filter(p => p.updateAvailable).length, r.error)),
+    ...state.results.map(r => item(r.source, r.source, SOURCE_LABELS[r.source] ?? r.source, r.notInstalled ? 'not installed' : r.packages.length,
+      r.packages.filter(p => p.updateAvailable).length, r.notInstalled ? null : r.error, r.notInstalled)),
     h('div', { class: 'nav-heading', text: 'Activity' }),
-    item('history', 'history', 'History', null, 0));
+    item('tools', 'search', 'Tools and PATH', null, 0),
+    item('history', 'history', 'History', null, 0),
+    item('settings', 'settings', 'Settings', null, 0));
 }
 
 function renderStats() {
   const packages = allPackages();
   const updates = packages.filter(p => p.updateAvailable && !p.pinned).length;
   const pinned = packages.filter(p => p.pinned).length;
-  const errors = state.results.filter(r => r.error);
+  const errors = state.results.filter(r => r.error && !r.notInstalled);
+  const notInstalled = state.results.filter(r => r.notInstalled).length;
+  const used = state.results.length - notInstalled;
   const card = (label, value, sub, iconName, tone = '') => h('div', { class: `stat ${tone}` },
     h('div', { class: 'stat-top' }, h('span', { class: 'stat-label', text: label }), icon(iconName)),
     h('div', { class: 'stat-value', text: value }),
     h('div', { class: 'stat-sub', text: sub }));
 
   $('stats').replaceChildren(
-    card('Installed', state.loading && !packages.length ? '—' : packages.length, `${state.results.length - errors.length} of ${state.results.length || 9} sources OK`, 'box', errors.length ? 'warn' : ''),
-    card('Updates waiting', state.loading && !packages.length ? '—' : updates, updates ? updatesHint(packages) : 'Everything is current', 'update', updates ? 'accent' : 'ok'),
+    card('Installed', state.loading && !packages.length ? '—' : packages.length, `${used - errors.length} of ${used} sources OK${notInstalled ? `, ${notInstalled} not installed` : ''}`, 'box', errors.length ? 'warn' : ''),
+    card('Updates waiting', state.loading && !packages.length ? '—' : updates, updates ? 'Click Update all to install them' : 'Everything is current', 'update', updates ? 'accent' : 'ok'),
     card('Pinned', pinned, pinned ? 'winget skips these in Update all' : 'No winget pins', 'pin'),
     card('Last checked', relativeTime(state.checkedAt), state.checkedAt ? dateTime(state.checkedAt) : 'Not checked yet', 'clock'));
 }
 
-function updatesHint(packages) {
-  const drivers = packages.filter(p => p.updateAvailable && !canUpdateAll(p.source)).length;
-  if (!drivers) return 'Click Update all to install them';
-  const label = `${drivers} driver update${drivers === 1 ? '' : 's'}`;
-  return drivers === packages.filter(p => p.updateAvailable && !p.pinned).length
-    ? `${label}: install from the driver's row`
-    : `Update all skips the ${label}`;
-}
-
 function renderToolbar() {
-  const isHistory = state.view === 'history';
-  $('listTools').hidden = isHistory;
-  $('updateAll').disabled = jobs.running || visibleResults().every(r => !canUpdateAll(r.source) || !r.packages.some(p => p.updateAvailable));
-  $('pageTitle').textContent = isHistory ? 'History' : state.view === 'all' ? 'All packages' : SOURCE_LABELS[state.view] ?? state.view;
-  $('pageSubtitle').textContent = isHistory
-    ? 'Updates, deletes and pins made from Update Center'
-    : 'Installed versions, available updates and where each package lives';
+  const view = viewInfo(state.view);
+  $('listTools').hidden = Boolean(view.render);
+  $('updateAll').disabled = jobs.running || visibleResults().every(r => !r.packages.some(p => p.updateAvailable));
+  $('pageTitle').textContent = view.title;
+  $('pageSubtitle').textContent = view.subtitle;
   for (const b of document.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed', String(b.dataset.filter === state.filter));
   for (const b of document.querySelectorAll('[data-layout]')) b.setAttribute('aria-pressed', String(b.dataset.layout === state.layout));
   for (const b of document.querySelectorAll('[data-clock]')) b.setAttribute('aria-pressed', String(b.dataset.clock === clockFormat()));
 }
 
 function visibleResults() {
-  return state.results.filter(r => state.view === 'all' || state.view === 'history' || r.source === state.view);
+  const { source } = viewInfo(state.view);
+  return source ? state.results.filter(r => r.source === source) : state.results;
 }
 
 function matches(p) {
   const term = state.search;
   if (state.filter === 'updates' && !p.updateAvailable) return false;
   if (state.filter === 'pinned' && !p.pinned) return false;
+  if (state.filter === 'restart' && !p.restartPending) return false;
   return !term || p.name.toLowerCase().includes(term) || p.id.toLowerCase().includes(term) || p.location?.toLowerCase().includes(term);
 }
 
 function renderContent() {
   const content = $('content');
   const errors = $('errors');
-  errors.replaceChildren(...visibleResults().filter(r => r.error && r.error !== 'not loaded').map(r =>
+  errors.replaceChildren(...visibleResults().filter(r => r.error && r.error !== 'not loaded' && !r.notInstalled).map(r =>
     h('div', { class: 'callout danger' }, icon('alert'), h('span', {}, h('strong', { text: `${r.source}: ` }), r.error))));
 
-  if (state.view === 'history') {
-    content.replaceChildren(renderHistory());
+  const view = viewInfo(state.view);
+  if (view.render) {
+    content.replaceChildren(view.render());
     return;
   }
   if (state.loading && !allPackages().length) {
@@ -158,6 +174,13 @@ function renderContent() {
     return;
   }
 
+  const missing = view.source ? state.results.find(r => r.source === view.source && r.notInstalled) : null;
+  if (missing) {
+    content.replaceChildren(h('div', { class: 'empty' }, icon(missing.source, 'empty-icon'),
+      h('h3', { text: `${view.title} is not installed` }),
+      h('p', { class: 'muted', text: `Update Center could not find ${missing.source} on PATH. Install it, then press Check now.` })));
+    return;
+  }
   const groups = visibleResults().map(r => ({ ...r, visible: r.packages.filter(matches) })).filter(g => g.visible.length);
   if (!groups.length) {
     content.replaceChildren(h('div', { class: 'empty' },
@@ -192,8 +215,17 @@ function updateControl(p, { small = true } = {}) {
   return button('Update',{ iconName: 'update', kind: 'btn-primary', small, disabled: jobs.running, onClick: e => { e.stopPropagation(); updateOne(p); } });
 }
 
+const isAuto = p => (currentSettings()?.autoUpdate ?? []).some(k => k.toLowerCase() === packageKey(p).toLowerCase());
+
+function autoPill(p) {
+  return isAuto(p) ? h('span', { class: 'pill info xs', title: 'Updated automatically by the background check' }, 'auto') : null;
+}
+
+function restartPill(p) {
+  return p.restartPending ? h('span', { class: 'pill warn xs', title: 'Some files are replaced at the next restart' }, icon('refresh'), 'restart needed') : null;
+}
+
 function deleteButton(p) {
-  if (!canDelete(p.source)) return null;
   return button('', { iconName: 'trash', kind: 'btn-ghost danger-hover', small: true, title: `Delete ${p.name}`, disabled: jobs.running, onClick: e => { e.stopPropagation(); uninstall(p); } });
 }
 
@@ -211,7 +243,7 @@ function renderTable(groups) {
         h('div', { class: 'group-head' },
           h('span', { class: `source-chip src-${group.source}` }, icon(group.source), SOURCE_LABELS[group.source] ?? group.source),
           h('span', { class: 'muted small', text: `${group.packages.length} installed · ${updates.length} update${updates.length === 1 ? '' : 's'}` }),
-          updates.length && canUpdateAll(group.source) ? button(`Update all ${updates.length}`, { small: true, kind: 'btn-ghost push', disabled: jobs.running, onClick: () => updateAll(group.source) }) : null))));
+          updates.length ? button(`Update all ${updates.length}`, { small: true, kind: 'btn-ghost push', disabled: jobs.running, onClick: () => updateAll(group.source) }) : null))));
     }
     for (const p of group.visible) {
       const selected = drawerKey() === `${p.source}/${p.id}`;
@@ -224,7 +256,9 @@ function renderTable(groups) {
       },
       h('td', {}, h('div', { class: 'pkg-name' },
         h('span', { class: 'name', text: p.name }),
-        p.pinned ? h('span', { class: 'pill pin xs', title: 'Pinned in winget' }, icon('pin'), 'pinned') : null),
+        p.pinned ? h('span', { class: 'pill pin xs', title: 'Pinned in winget' }, icon('pin'), 'pinned') : null,
+        restartPill(p),
+        autoPill(p)),
         p.id !== p.name ? h('div', { class: 'pkg-id mono', text: p.id }) : null),
       h('td', { class: 'mono version', text: p.installed }),
       h('td', { class: 'mono version' }, p.updateAvailable ? h('span', { class: 'newer' }, icon('update'), p.latest) : h('span', { class: 'muted', text: p.latest ?? '—', title: p.latest ? null : 'No newer version known' })),
@@ -248,7 +282,9 @@ function renderCards(groups) {
   },
   h('div', { class: 'card-top' },
     h('span', { class: `source-chip src-${p.source}` }, icon(p.source), SOURCE_LABELS[p.source] ?? p.source),
-    p.pinned ? h('span', { class: 'pill pin xs' }, icon('pin'), 'pinned') : null),
+    p.pinned ? h('span', { class: 'pill pin xs' }, icon('pin'), 'pinned') : null,
+    restartPill(p),
+    autoPill(p)),
   h('h3', { class: 'card-title', text: p.name }),
   h('div', { class: 'card-versions mono' },
     h('span', { text: p.installed }),
@@ -272,6 +308,8 @@ function renderHistory() {
         h('strong', { text: e.title }),
         e.fromVersion || e.toVersion ? h('span', { class: 'mono muted small', text: [e.fromVersion, e.toVersion].filter(Boolean).join(' → ') }) : null,
         h('span', { class: `pill xs ${e.succeeded ? 'ok' : 'danger'}`, text: e.succeeded ? actionLabel(e.action) : `Failed (${e.exitCode})` }),
+        e.action === 'auto-update' ? h('span', { class: 'pill info xs', text: 'auto' }) : null,
+        e.restartPending ? h('span', { class: 'pill warn xs', text: 'restart needed' }) : null,
         h('time', { class: 'muted small push', datetime: e.at, text: dateTime(e.at) })),
       e.log?.length ? h('details', { class: 'timeline-log' }, h('summary', { text: 'Output' }), h('pre', { class: 'mono', text: e.log.join('\n') })) : null))));
 }
@@ -293,19 +331,6 @@ function runningNotice(running, verb) {
 }
 
 async function updateOne(p) {
-  if (p.source === 'drivers') {
-    const ok = await confirmDialog({
-      title: `Update the driver for ${p.name}?`,
-      body: h('div', {},
-        h('p', {}, h('span', { class: 'mono', text: `${p.installed} → ${p.latest}` })),
-        h('div', { class: 'callout warn' }, icon('shield'), h('div', {},
-          h('strong', { text: 'Installs from Windows Update with administrator rights' }),
-          h('p', { text: 'Windows asks for permission. The device may stop briefly while the driver changes, and some drivers need a restart. Roll back in Device Manager if it misbehaves.' })))),
-      confirmText: 'Update driver',
-    });
-    if (ok) enqueue('/api/update', { source: p.source, id: p.id }, `Update ${p.name}`, () => [packageKey(p)]);
-    return;
-  }
   const { running } = await inUse(p);
   if (running?.length) {
     const ok = await confirmDialog({
@@ -319,7 +344,7 @@ async function updateOne(p) {
 }
 
 async function updateAll(source) {
-  const updates = state.results.filter(r => (!source || r.source === source) && canUpdateAll(r.source)).flatMap(r => r.packages.filter(p => p.updateAvailable));
+  const updates = state.results.filter(r => !source || r.source === source).flatMap(r => r.packages.filter(p => p.updateAvailable));
   if (!updates.length) return;
   const ok = await confirmDialog({
     title: `Update ${updates.length} package${updates.length === 1 ? '' : 's'}?`,
@@ -352,6 +377,10 @@ async function uninstall(p) {
   closeDrawer();
 }
 
+function finishPending(p) {
+  enqueue('/api/finish-pending', { source: p.source, id: p.id }, `Finish pending files for ${p.name}`);
+}
+
 function pin(p, pinned) {
   enqueue('/api/pin', { id: p.id, pinned }, `${pinned ? 'Pin' : 'Unpin'} ${p.name}`);
 }
@@ -367,6 +396,12 @@ function paletteItems() {
     { label: 'Update all', hint: 'Every source', icon: 'update', run: () => updateAll(null) },
     { label: 'Show all packages', icon: 'layers', run: () => setView('all') },
     { label: 'Show history', icon: 'history', run: () => setView('history') },
+    { label: 'Open settings', icon: 'settings', run: () => setView('settings') },
+    { label: 'Install a package…', icon: 'plus', run: openInstall },
+    { label: 'Export package list', icon: 'download', run: exportList },
+    { label: 'Import package list…', icon: 'upload', run: importList },
+    { label: 'Show release notes', icon: 'info', run: showReleaseNotes },
+    { label: 'Find unmanaged tools and check PATH', icon: 'search', run: () => setView('tools') },
     { label: 'Only packages with updates', icon: 'update', run: () => setFilter('updates') },
     { label: 'Toggle console', icon: 'terminal', run: toggleConsole },
     { label: 'Switch light / dark theme', icon: 'sun', run: toggleTheme },
@@ -380,6 +415,14 @@ function paletteItems() {
     run: () => { setView(p.source); openDetails(p); },
   }));
   return [...commands, ...packages];
+}
+
+function openInstall() {
+  openInstallDialog({
+    sources: state.results.filter(r => !r.notInstalled && !r.error).map(r => r.source),
+    findPackage: (source, id) => state.results.find(r => r.source === source)?.packages.some(p => p.id.toLowerCase() === id.toLowerCase()),
+    enqueue,
+  });
 }
 
 function setFilter(filter) {
@@ -448,6 +491,8 @@ function initShell() {
   toggleTheme();
 
   $('refresh').replaceChildren(icon('refresh'), h('span', { text: 'Check now' }));
+  $('installOpen').replaceChildren(icon('plus'), h('span', { text: 'Install' }));
+  $('installOpen').addEventListener('click', openInstall);
   $('updateAll').replaceChildren(icon('update'), h('span', { text: 'Update all' }));
   $('paletteOpen').prepend(icon('command'));
   $('searchIcon').replaceWith(icon('search', 'search-icon'));
@@ -484,12 +529,18 @@ function initShell() {
 }
 
 initShell();
+initTools({ enqueue });
+initImportExport({ enqueue });
+initReleaseNotes();
 initConsole();
 initDrawer({
   busy: () => jobs.running,
   updateControl: p => updateControl(p, { small: false }),
   uninstall,
   pin,
+  finishPending,
+  toast,
+  onSettingsChanged: () => render(),
   openFolder,
   find: findPackage,
   history: () => loadHistory(false),
@@ -513,6 +564,7 @@ jobs.onJobDone = async job => {
 jobs.onIdle = async () => {
   await loadHistory(true);
   if (state.view === 'history') render();
+  if (state.view === 'tools') loadTools(true).then(render).catch(() => {});
   const key = drawerKey();
   if (key) {
     const [source, ...rest] = key.split('/');
@@ -522,6 +574,7 @@ jobs.onIdle = async () => {
 };
 
 if (state.view === 'history') loadHistory(true).then(render);
+loadSettings().then(render).catch(() => {});
 loadPackages(false);
 setInterval(pollStatus, 60_000);
 setInterval(renderStats, 30_000);

@@ -60,6 +60,8 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, HistoryStore history,
     private readonly Channel<UpdateJob> _queue = Channel.CreateUnbounded<UpdateJob>();
     private readonly ConcurrentDictionary<string, UpdateJob> _jobs = new();
 
+    public event Action<UpdateJob, int, bool>? JobFinished;
+
     public UpdateJob Enqueue(JobRequest request)
     {
         var job = new UpdateJob(Guid.NewGuid().ToString("N"), request);
@@ -107,22 +109,40 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, HistoryStore history,
                 logger.LogWarning(ex, "Refresh after {Title} failed", job.Title);
                 job.Append($"could not refresh the list: {ex.Message}");
             }
-            Record(job, exitCode);
+            var restartPending = RestartPendingAfter(job);
+            if (restartPending > 0)
+            {
+                job.Append($"Some files are replaced at the next restart ({restartPending}).");
+            }
+            Record(job, exitCode, restartPending > 0);
             job.Finish(exitCode);
+            try
+            {
+                JobFinished?.Invoke(job, exitCode, restartPending > 0);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Handling the end of {Title} failed", job.Title);
+            }
         }
     }
 
-    private void Record(UpdateJob job, int exitCode)
+    private int RestartPendingAfter(UpdateJob job)
+    {
+        var package = job.Request.PackageId is null ? null : catalog.FindPackage(job.Request.Source, job.Request.PackageId);
+        return package?.RestartPending == true ? PendingRenames.For(PendingRenames.Read(), package.Location).Count : 0;
+    }
+
+    private void Record(UpdateJob job, int exitCode, bool restartPending)
     {
         try
         {
             var (lines, _) = job.Snapshot(0);
             var request = job.Request;
             var after = request.PackageId is null ? null : catalog.FindPackage(request.Source, request.PackageId);
-            // A driver that waits for a restart still reports the old version, so trust the offered one.
-            var toVersion = request.Action == "update" && request.Source != "drivers" ? after?.Installed ?? request.ToVersion : request.ToVersion;
+            var toVersion = request.Action == "update" ? after?.Installed ?? request.ToVersion : request.ToVersion;
             history.Add(new HistoryEntry(DateTimeOffset.Now, request.Action, request.Source, request.PackageId, request.Title,
-                request.FromVersion, toVersion, exitCode == 0, exitCode, lines));
+                request.FromVersion, toVersion, exitCode == 0, exitCode, lines, restartPending));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -23,18 +23,7 @@ public sealed class PackageInsights
     {
         _catalog = catalog;
         _logger = logger;
-        catalog.SourceRefreshed += source =>
-        {
-            _dependencyIndex.TryRemove(source, out _);
-            if (source == "drivers")
-            {
-                // Driver details carry the Windows Update offer, which can change while the installed version stays the same.
-                foreach (var key in _metadata.Keys.Where(k => k.StartsWith("drivers/", StringComparison.OrdinalIgnoreCase)))
-                {
-                    _metadata.TryRemove(key, out _);
-                }
-            }
-        };
+        catalog.SourceRefreshed += source => _dependencyIndex.TryRemove(source, out _);
     }
 
     public async Task<PackageDetails> DetailsAsync(IPackageSource source, PackageInfo package, CancellationToken ct)
@@ -71,7 +60,8 @@ public sealed class PackageInsights
             usedBy,
             usedByComplete,
             await running,
-            ProtectedReason(source.Name, package));
+            ProtectedReason(source.Name, package),
+            PendingRenames.For(PendingRenames.Read(), package.Location));
     }
 
     public void WarmUp()
@@ -84,9 +74,9 @@ public sealed class PackageInsights
 
     public static string? ProtectedReason(string source, PackageInfo package)
     {
-        if (source == "drivers")
+        if (source == "rustup" && RustupSource.ProtectedReason(package) is { } toolchain)
         {
-            return DriverSource.ProtectedReason(package);
+            return toolchain;
         }
         var key = $"{source}/{package.Id}";
         if (SelfCritical.Contains(key, StringComparer.OrdinalIgnoreCase)
@@ -227,11 +217,9 @@ public sealed class PackageInsights
 
     private static bool? IsOnPath(string? location, IReadOnlyList<string> commands)
     {
-        var entries = new[] { EnvironmentVariableTarget.User, EnvironmentVariableTarget.Machine }
-            .SelectMany(target => (Environment.GetEnvironmentVariable("Path", target) ?? "").Split(';'))
-            .Select(e => Environment.ExpandEnvironmentVariables(e.Trim()))
-            .Where(e => e.Length > 0)
-            .Select(e => EnsureTrailingSlash(e))
+        var entries = PathReader.ReadAll()
+            .Where(e => e.Expanded.Length > 0)
+            .Select(e => EnsureTrailingSlash(e.Expanded))
             .ToList();
 
         if (location is { Length: > 0 } && !IsTooBroad(location))

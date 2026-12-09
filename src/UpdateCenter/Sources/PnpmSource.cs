@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace UpdateCenter.Sources;
 
-public sealed class PnpmSource : IPackageSource
+public sealed class PnpmSource(HttpClient http) : IPackageSource, ISearchableSource
 {
     public string Name => "pnpm";
 
@@ -27,6 +27,10 @@ public sealed class PnpmSource : IPackageSource
         packages.Where(p => p.UpdateAvailable).Select(UpdateCommand).ToList();
 
     public CommandSpec UninstallCommand(PackageInfo package) => Pnpm("remove", "-g", package.Id);
+
+    public CommandSpec InstallCommand(string id, string? version) => Pnpm("add", "-g", version is null ? id : $"{id}@{version}");
+
+    public Task<IReadOnlyList<SearchHit>> SearchAsync(string query, CancellationToken ct) => NpmRegistry.SearchAsync(http, Name, query, ct);
 
     public Task<SourceDetails> DetailsAsync(PackageInfo package, CancellationToken ct)
     {
