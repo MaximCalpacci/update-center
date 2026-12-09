@@ -403,7 +403,10 @@ app.MapPost("/api/open-folder", (PackageRequest request, PackageCatalog catalog)
     {
         return Results.BadRequest(new { error = "This package has no known folder." });
     }
-    Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { location }, UseShellExecute = false })?.Dispose();
+    // A trailing backslash before the closing quote ("C:\Program Files\7-Zip\") is misread by
+    // explorer.exe, which then opens Documents instead. TrimEndingDirectorySeparator keeps "C:\".
+    var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(location));
+    Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { folder }, UseShellExecute = false })?.Dispose();
     return Results.Ok();
 });
 
