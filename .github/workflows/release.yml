@@ -12,6 +12,7 @@ env:
 
 jobs:
   release:
+    if: github.repository == 'MaximCalpacci/update-center'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
