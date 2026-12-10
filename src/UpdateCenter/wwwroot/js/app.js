@@ -8,6 +8,7 @@ import { renderTools, loadTools, initTools } from './tools.js';
 import { openInstallDialog } from './install.js';
 import { initImportExport, exportList, importList } from './importexport.js';
 import { initReleaseNotes, showReleaseNotes } from './releasenotes.js';
+import { initAppUpdate } from './appupdate.js';
 import { showLegend } from './legend.js';
 
 const $ = id => document.getElementById(id);
@@ -466,6 +467,7 @@ function toggleTheme() {
   const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
   document.documentElement.dataset.theme = next;
   localStorage.setItem('uc.theme', next);
+  window.chrome?.webview?.postMessage({ theme: next });
   $('themeToggle').replaceChildren(icon(next === 'light' ? 'moon' : 'sun'), h('span', { text: next === 'light' ? 'Dark theme' : 'Light theme' }));
   updateBadge();
 }
@@ -557,6 +559,7 @@ initShell();
 initTools({ enqueue });
 initImportExport({ enqueue });
 initReleaseNotes();
+initAppUpdate();
 initConsole();
 initDrawer({
   busy: () => jobs.running,

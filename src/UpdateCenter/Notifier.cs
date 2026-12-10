@@ -38,6 +38,9 @@ public sealed class Notifier(SettingsStore settings, ILogger<Notifier> logger)
     public void NotifyRestartNeeded(PackageInfo package) =>
         Show($"Restart needed for {package.Name}", "Some files are replaced at the next restart. Open Update Center to finish now.");
 
+    public void NotifyAppUpdateReady(string version) =>
+        Show($"Update Center {version} is ready", "Restart Update Center from the tray icon or Settings → About to finish. It also finishes at the next start.");
+
     public void NotifyJobsFinished(IReadOnlyList<(string Name, string? From, string? To)> updated, IReadOnlyList<string> failed)
     {
         if (updated.Count > 0)

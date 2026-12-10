@@ -1,7 +1,8 @@
 import { api, h, button, toast } from './lib.js';
 import { icon } from './icons.js';
 import { openDialog } from './dialogs.js';
-import { addSettingsSection, card } from './settings.js';
+import { addSettingsSection, card, switchControl } from './settings.js';
+import { appUpdateText, checkAppUpdate, restartToUpdate } from './appupdate.js';
 
 let notes = null;
 
@@ -55,7 +56,23 @@ function inline(text) {
     part.startsWith('`') && part.endsWith('`') ? h('code', { text: part.slice(1, -1) }) : document.createTextNode(part));
 }
 
-addSettingsSection(110, ({ about }) => card('About', 'info',
-  h('div', { class: 'settings-row' },
-    h('p', { class: 'muted', text: `Update Center ${about.version}` }),
-    button('Release notes', { iconName: 'info', onClick: showReleaseNotes }))));
+addSettingsSection(110, ({ about, settings, save, reload }) => {
+  const status = about.appUpdate;
+  const installed = status.state !== 'unavailable';
+  return card('About', 'info',
+    h('div', { class: 'settings-row' },
+      h('div', { class: 'field' },
+        h('span', { text: `Update Center ${about.version}` }),
+        h('p', { class: 'muted small', text: appUpdateText(status) })),
+      status.state === 'ready'
+        ? button(`Restart to update to ${status.available}`, { iconName: 'update', kind: 'btn-primary', onClick: restartToUpdate })
+        : installed && status.state !== 'off'
+          ? button('Check now', { iconName: 'refresh', disabled: status.state === 'checking', onClick: async () => { await checkAppUpdate(); reload(); } })
+          : null,
+      button('Release notes', { iconName: 'info', onClick: showReleaseNotes })),
+    installed
+      ? h('div', { class: 'settings-row' },
+        h('p', { class: 'muted', text: 'Download new versions of Update Center from GitHub in the background. A new version is used after a restart.' }),
+        switchControl('Update automatically', settings.appUpdates, async on => { await save({ appUpdates: on }); reload(); }))
+      : null);
+});

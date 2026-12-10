@@ -1,0 +1,67 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  VPK_VERSION: 1.2.161
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check the tag matches the project version
+        id: version
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'.TrimStart('v')
+          $project = ([xml](Get-Content src/UpdateCenter/UpdateCenter.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($tag -ne $project) { throw "Tag v$tag does not match <Version>$project</Version>" }
+          "version=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Test
+        run: dotnet test --nologo
+
+      - name: Publish
+        run: dotnet publish src/UpdateCenter -c Release -r win-x64 --self-contained -o publish --nologo
+
+      - name: Release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $lines = Get-Content CHANGELOG.md
+          $start = ($lines | Select-String -Pattern "^## \[$([regex]::Escape($version))\]").LineNumber
+          if (-not $start) { throw "CHANGELOG.md has no section for $version" }
+          $rest = $lines[$start..($lines.Count - 1)]
+          $end = ($rest | Select-String -Pattern '^## \[' | Select-Object -First 1).LineNumber
+          $notes = if ($end) { $rest[0..($end - 2)] } else { $rest }
+          $notes -join "`n" | Set-Content release-notes.md -Encoding utf8
+
+      - name: Install vpk
+        run: dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
+
+      - name: Download the previous release for delta updates
+        run: vpk download github --repoUrl ${{ github.server_url }}/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} -o releases
+        continue-on-error: true
+
+      - name: Pack
+        run: >
+          vpk pack --packId UpdateCenter --packVersion ${{ steps.version.outputs.version }}
+          --packDir publish --mainExe UpdateCenter.exe --packTitle "Update Center"
+          --icon src/UpdateCenter/Assets/app.ico --releaseNotes release-notes.md -o releases
+
+      - name: Upload to GitHub Releases
+        run: >
+          vpk upload github --repoUrl ${{ github.server_url }}/${{ github.repository }}
+          --token ${{ secrets.GITHUB_TOKEN }} -o releases --publish
+          --tag ${{ github.ref_name }} --releaseName "Update Center ${{ steps.version.outputs.version }}"
