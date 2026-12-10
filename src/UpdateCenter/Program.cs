@@ -465,14 +465,21 @@ app.MapPost("/api/settings", (SettingsPatch patch, SettingsStore settings, AppUp
     {
         return Results.BadRequest(new { error });
     }
+    if (patch.StartWithWindows is { } start && appUpdater.Status.State != AppUpdateStates.Unavailable)
+    {
+        try
+        {
+            Autostart.Apply(start);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            return Results.BadRequest(new { error = $"Could not change Start with Windows: {ex.Message}" });
+        }
+    }
     var next = settings.Apply(patch);
     if (patch.AppUpdates is not null)
     {
         _ = appUpdater.CheckAsync(CancellationToken.None);
-    }
-    if (patch.StartWithWindows is { } start && appUpdater.Status.State != AppUpdateStates.Unavailable)
-    {
-        Autostart.Apply(start);
     }
     return Results.Ok(next);
 });

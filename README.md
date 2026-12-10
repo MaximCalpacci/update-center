@@ -36,9 +36,9 @@ Choices made on the page are saved in `%APPDATA%\UpdateCenter\settings.json`, wh
 ## Install
 
 1. Download `UpdateCenter-win-Setup.exe` from the [latest release](https://github.com/MaximCalpacci/update-center/releases/latest) and run it. There is no admin prompt, and .NET is included, so nothing else needs to be installed first.
-2. Update Center installs to `%LOCALAPPDATA%\UpdateCenter`, adds Start menu and desktop shortcuts, and starts in the tray at every logon.
+2. Update Center installs to `%LOCALAPPDATA%\UpdateCenter`, adds Start menu and desktop shortcuts, and starts in the tray at every logon. Turn off Start with Windows in Settings → Update Center to stop that.
 3. It opens in its own window. Closing the window keeps it running in the tray. Tray → Quit stops it.
-4. It updates itself. It downloads a new version from GitHub Releases in the background, at start and at every background check. Then it shows a notification and a "Restart to update" button in the sidebar, the tray menu and Settings → About. A version that is downloaded but not yet restarted into is also used at the next start. Settings → About can turn this off.
+4. It updates itself. It downloads a new version from GitHub Releases in the background, at start and at every background check. Then it shows a notification and a "Restart to update" button in the sidebar, the tray menu and Settings → About. A version that is downloaded but not yet restarted into is also used at the next start. Settings → Update Center can turn this off.
 5. To uninstall, use Settings → Apps → Installed apps. Settings and history in `%APPDATA%\UpdateCenter` are kept.
 
 Update Center needs Windows 10 (2004) or later. The window uses the WebView2 runtime, which comes with Windows 11 and current Windows 10. Without it, the page opens in the browser instead.
