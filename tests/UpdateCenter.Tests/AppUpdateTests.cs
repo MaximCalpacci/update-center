@@ -150,6 +150,7 @@ public sealed class AppUpdateTests : IDisposable
         var settings = new SettingsStore(path).Current;
 
         Assert.True(settings.AppUpdates);
+        Assert.True(settings.StartWithWindows);
         Assert.Null(settings.Window);
         Assert.False(settings.Notifications);
         Assert.Equal(["npm/typescript"], settings.AutoUpdate);
@@ -162,6 +163,16 @@ public sealed class AppUpdateTests : IDisposable
         new SettingsStore(path).Update(s => s with { Window = new WindowPlacement(10, 20, 1200, 800, true) });
 
         Assert.Equal(new WindowPlacement(10, 20, 1200, 800, true), new SettingsStore(path).Current.Window);
+    }
+
+    [Fact]
+    public void Start_with_windows_can_be_turned_off_and_stays_off()
+    {
+        var path = Path.Combine(_folder, "autostart", "settings.json");
+        new SettingsStore(path).Apply(new SettingsPatch(StartWithWindows: false));
+        new SettingsStore(path).Apply(new SettingsPatch(Notifications: false));
+
+        Assert.False(new SettingsStore(path).Current.StartWithWindows);
     }
 
     [Fact]

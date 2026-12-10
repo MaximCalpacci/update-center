@@ -2,6 +2,14 @@
 
 All notable changes to Update Center. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The app shows these notes in Settings → About, and once after each upgrade.
 
+## [2.1.0] - 2026-12-10
+
+### Added
+- Settings has a "Start with Windows" switch. Turn it off and Update Center no longer starts in the tray when you sign in. Updates keep your choice.
+
+### Changed
+- "Update automatically" and "Start with Windows" have their own Update Center card in Settings, above About.
+
 ## [2.0.0] - 2026-12-10
 
 ### Added

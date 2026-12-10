@@ -8,8 +8,8 @@ const string GuardHeader = "X-UpdateCenter";
 
 Velopack.VelopackApp.Build()
     .SetAutoApplyOnStartup(new SettingsStore().Current.AppUpdates)
-    .OnAfterInstallFastCallback(_ => Autostart.Register())
-    .OnAfterUpdateFastCallback(_ => Autostart.Register())
+    .OnAfterInstallFastCallback(_ => Autostart.Apply(new SettingsStore().Current.StartWithWindows))
+    .OnAfterUpdateFastCallback(_ => Autostart.Apply(new SettingsStore().Current.StartWithWindows))
     .OnBeforeUninstallFastCallback(_ => Autostart.Remove())
     .Run();
 
@@ -464,6 +464,17 @@ app.MapPost("/api/settings", (SettingsPatch patch, SettingsStore settings, AppUp
     if (SettingsStore.Validate(patch) is { } error)
     {
         return Results.BadRequest(new { error });
+    }
+    if (patch.StartWithWindows is { } start && appUpdater.Status.State != AppUpdateStates.Unavailable)
+    {
+        try
+        {
+            Autostart.Apply(start);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            return Results.BadRequest(new { error = $"Could not change Start with Windows: {ex.Message}" });
+        }
     }
     var next = settings.Apply(patch);
     if (patch.AppUpdates is not null)
