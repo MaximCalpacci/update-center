@@ -241,6 +241,18 @@ public static class Autostart
 
     public static string Command(string exePath) => $"\"{exePath}\" --no-browser";
 
+    public static void Apply(bool enabled)
+    {
+        if (enabled)
+        {
+            Register();
+        }
+        else
+        {
+            Remove();
+        }
+    }
+
     public static void Register()
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunKey);

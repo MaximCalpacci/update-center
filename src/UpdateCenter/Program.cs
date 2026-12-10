@@ -8,8 +8,8 @@ const string GuardHeader = "X-UpdateCenter";
 
 Velopack.VelopackApp.Build()
     .SetAutoApplyOnStartup(new SettingsStore().Current.AppUpdates)
-    .OnAfterInstallFastCallback(_ => Autostart.Register())
-    .OnAfterUpdateFastCallback(_ => Autostart.Register())
+    .OnAfterInstallFastCallback(_ => Autostart.Apply(new SettingsStore().Current.StartWithWindows))
+    .OnAfterUpdateFastCallback(_ => Autostart.Apply(new SettingsStore().Current.StartWithWindows))
     .OnBeforeUninstallFastCallback(_ => Autostart.Remove())
     .Run();
 
@@ -469,6 +469,10 @@ app.MapPost("/api/settings", (SettingsPatch patch, SettingsStore settings, AppUp
     if (patch.AppUpdates is not null)
     {
         _ = appUpdater.CheckAsync(CancellationToken.None);
+    }
+    if (patch.StartWithWindows is { } start && appUpdater.Status.State != AppUpdateStates.Unavailable)
+    {
+        Autostart.Apply(start);
     }
     return Results.Ok(next);
 });

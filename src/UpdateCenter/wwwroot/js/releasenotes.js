@@ -56,7 +56,7 @@ function inline(text) {
     part.startsWith('`') && part.endsWith('`') ? h('code', { text: part.slice(1, -1) }) : document.createTextNode(part));
 }
 
-addSettingsSection(110, ({ about, settings, save, reload }) => {
+addSettingsSection(110, ({ about, reload }) => {
   const status = about.appUpdate;
   const installed = status.state !== 'unavailable';
   return card('About', 'info',
@@ -69,10 +69,13 @@ addSettingsSection(110, ({ about, settings, save, reload }) => {
         : installed && status.state !== 'off' && status.state !== 'restarting'
           ? button('Check now', { iconName: 'refresh', disabled: status.state === 'checking', onClick: async () => { await checkAppUpdate(); reload(); } })
           : null,
-      button('Release notes', { iconName: 'info', onClick: showReleaseNotes })),
-    installed
-      ? h('div', { class: 'settings-row' },
-        h('p', { class: 'muted', text: 'Download new versions of Update Center from GitHub in the background. A new version is used after a restart.' }),
-        switchControl('Update automatically', settings.appUpdates, async on => { await save({ appUpdates: on }); reload(); }))
-      : null);
+      button('Release notes', { iconName: 'info', onClick: showReleaseNotes })));
 });
+
+addSettingsSection(105, ({ about, settings, save, reload }) => about.appUpdate.state === 'unavailable' ? null : card('Update Center', 'settings',
+  h('div', { class: 'settings-row' },
+    h('p', { class: 'muted', text: 'Download new versions of Update Center from GitHub in the background. A new version is used after a restart.' }),
+    switchControl('Update automatically', settings.appUpdates, async on => { await save({ appUpdates: on }); reload(); })),
+  h('div', { class: 'settings-row' },
+    h('p', { class: 'muted', text: 'Start Update Center in the tray when you sign in to Windows.' }),
+    switchControl('Start with Windows', settings.startWithWindows, on => save({ startWithWindows: on })))));
