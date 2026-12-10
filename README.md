@@ -43,10 +43,6 @@ Choices made on the page are saved in `%APPDATA%\UpdateCenter\settings.json`, wh
 
 Update Center needs Windows 10 (2004) or later. The window uses the WebView2 runtime, which comes with Windows 11 and current Windows 10. Without it, the page opens in the browser instead.
 
-### Moving from the old scheduled-task install
-
-Versions before 2.0.0 were installed with `install-autostart.ps1` and never updated themselves. Run `.\install-autostart.ps1` once in a clone of the repository. It stops the old copy and removes its scheduled task and its folder. Your settings and history stay. Then run `UpdateCenter-win-Setup.exe`.
-
 ## Run from source
 
 ```

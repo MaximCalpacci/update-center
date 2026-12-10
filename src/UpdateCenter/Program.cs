@@ -535,7 +535,7 @@ catch (IOException ex) when (ex.InnerException is System.Net.Sockets.SocketExcep
 {
     // A WinExe has no console, so without this a taken port ends the app with no trace.
     System.Windows.Forms.MessageBox.Show(
-        $"Update Center could not start because {Url} is already in use. An Update Center older than 2.0.0 may still be running: run install-autostart.ps1 to remove it, then start Update Center again.",
+        $"Update Center could not start because {Url} is already in use. An Update Center older than 2.0.0 may still be running: quit it from its tray icon, then start Update Center again.",
         "Update Center", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
 }
 

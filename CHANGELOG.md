@@ -14,7 +14,7 @@ All notable changes to Update Center. The format follows [Keep a Changelog](http
 - A single click on the tray icon opens Update Center. It used to take a double-click.
 
 ### Removed
-- `install-autostart.ps1` no longer installs Update Center. It now only removes the old scheduled-task install, so the installer can replace it.
+- `install-autostart.ps1`. Install Update Center with `UpdateCenter-win-Setup.exe` instead. To move from a version before 2.0.0, quit it from its tray icon, delete the `UpdateCenter` scheduled task and the `%LOCALAPPDATA%\UpdateCenter` folder, then run the installer.
 
 ## [1.2.0] - 2026-12-09
 
