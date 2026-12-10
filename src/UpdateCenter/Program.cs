@@ -6,6 +6,20 @@ using UpdateCenter.Sources;
 const string Url = Browser.Url;
 const string GuardHeader = "X-UpdateCenter";
 
+Velopack.VelopackApp.Build()
+    .SetAutoApplyOnStartup(new SettingsStore().Current.AppUpdates)
+    .OnAfterInstallFastCallback(_ => Autostart.Register())
+    .OnAfterUpdateFastCallback(_ => Autostart.Register())
+    .OnBeforeUninstallFastCallback(_ => Autostart.Remove())
+    .Run();
+
+using var instance = SingleInstance.Acquire();
+if (instance is null)
+{
+    SingleInstance.AskRunningToShow();
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls(Url);
 
@@ -34,6 +48,10 @@ builder.Services.AddSingleton<Notifier>();
 builder.Services.AddSingleton<AutoUpdater>();
 builder.Services.AddSingleton<PathWriter>();
 builder.Services.AddSingleton<ToolScanner>();
+builder.Services.AddSingleton(new AppWindow(args.Contains("--browser")));
+builder.Services.AddSingleton<IAppUpdateClient, VelopackUpdateClient>();
+builder.Services.AddSingleton<AppUpdater>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<AppUpdater>());
 if (!args.Contains("--no-tray"))
 {
     builder.Services.AddHostedService<TrayIcon>();
@@ -414,12 +432,13 @@ app.MapGet("/api/history", (HistoryStore history) => history.All());
 
 app.MapGet("/api/settings", (SettingsStore settings) => settings.Current);
 
-app.MapGet("/api/about", (SettingsStore settings, HistoryStore history, Microsoft.Extensions.Options.IOptions<BackgroundCheckOptions> check) => new
+app.MapGet("/api/about", (SettingsStore settings, HistoryStore history, AppUpdater appUpdater, Microsoft.Extensions.Options.IOptions<BackgroundCheckOptions> check) => new
 {
     settingsPath = settings.FilePath,
     historyPath = history.FilePath,
     backgroundCheckHours = check.Value.IntervalHours,
     version = ReleaseNotes.AppVersion,
+    appUpdate = appUpdater.Status,
 });
 
 app.MapGet("/api/release-notes", (SettingsStore settings) =>
@@ -440,10 +459,28 @@ app.MapPost("/api/release-notes/seen", (SettingsStore settings) =>
     return Results.Ok();
 });
 
-app.MapPost("/api/settings", (SettingsPatch patch, SettingsStore settings) =>
-    SettingsStore.Validate(patch) is { } error
-        ? Results.BadRequest(new { error })
-        : Results.Ok(settings.Apply(patch)));
+app.MapPost("/api/settings", (SettingsPatch patch, SettingsStore settings, AppUpdater appUpdater) =>
+{
+    if (SettingsStore.Validate(patch) is { } error)
+    {
+        return Results.BadRequest(new { error });
+    }
+    var next = settings.Apply(patch);
+    if (patch.AppUpdates is not null)
+    {
+        _ = appUpdater.CheckAsync(CancellationToken.None);
+    }
+    return Results.Ok(next);
+});
+
+app.MapGet("/api/app-update", (AppUpdater appUpdater) => appUpdater.Status);
+
+app.MapPost("/api/app-update/check", (AppUpdater appUpdater, IHostApplicationLifetime lifetime) => appUpdater.CheckAsync(lifetime.ApplicationStopping));
+
+app.MapPost("/api/app-update/apply", (AppUpdater appUpdater, UpdateJobQueue queue) =>
+    appUpdater.Apply(queue.IsBusy, TimeSpan.FromMilliseconds(500)) is { } refusal
+        ? Results.BadRequest(new { error = refusal })
+        : Results.Ok());
 
 app.MapGet("/api/jobs", (UpdateJobQueue queue) =>
     queue.All.Select(j => new { j.Id, j.Action, j.Source, j.PackageId, j.Title, j.State, j.ExitCode, j.CreatedAt }));
@@ -481,14 +518,26 @@ app.MapGet("/api/jobs/{id}/stream", async (string id, UpdateJobQueue queue, Http
 
 app.Lifetime.ApplicationStarted.Register(() =>
 {
-    Microsoft.Toolkit.Uwp.Notifications.ToastNotificationManagerCompat.OnActivated += _ => Browser.Open();
+    var window = app.Services.GetRequiredService<AppWindow>();
+    Microsoft.Toolkit.Uwp.Notifications.ToastNotificationManagerCompat.OnActivated += _ => window.Open();
+    instance.OnShowRequested(window.Open);
     if (!args.Contains("--no-browser"))
     {
-        Browser.Open();
+        window.Open();
     }
 });
 
-app.Run();
+try
+{
+    app.Run();
+}
+catch (IOException ex) when (ex.InnerException is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.AddressAlreadyInUse })
+{
+    // A WinExe has no console, so without this a taken port ends the app with no trace.
+    System.Windows.Forms.MessageBox.Show(
+        $"Update Center could not start because {Url} is already in use. An Update Center older than 2.0.0 may still be running: quit it from its tray icon, then start Update Center again.",
+        "Update Center", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+}
 
 static (IPackageSource? Source, PackageInfo? Package) Lookup(PackageCatalog catalog, string source, string id)
 {

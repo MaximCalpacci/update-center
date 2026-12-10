@@ -1,10 +1,18 @@
 using System.Drawing;
 using System.Windows.Forms;
+using UpdateCenter.Jobs;
 
 namespace UpdateCenter;
 
 // Runs a WinForms message loop on its own STA thread so the web host keeps its normal threads.
-public sealed class TrayIcon(PackageCatalog catalog, SettingsStore settings, IHostApplicationLifetime lifetime, ILogger<TrayIcon> logger) : IHostedService
+public sealed class TrayIcon(
+    PackageCatalog catalog,
+    SettingsStore settings,
+    AppWindow window,
+    AppUpdater appUpdater,
+    UpdateJobQueue jobs,
+    IHostApplicationLifetime lifetime,
+    ILogger<TrayIcon> logger) : IHostedService
 {
     private Thread? _thread;
     private TrayContext? _context;
@@ -16,7 +24,7 @@ public sealed class TrayIcon(PackageCatalog catalog, SettingsStore settings, IHo
         {
             try
             {
-                _context = new TrayContext(catalog, settings, lifetime);
+                _context = new TrayContext(catalog, settings, window, appUpdater, jobs, lifetime, logger);
                 ready.Set();
                 Application.Run(_context);
             }
@@ -47,16 +55,27 @@ public sealed class TrayIcon(PackageCatalog catalog, SettingsStore settings, IHo
     {
         private readonly PackageCatalog _catalog;
         private readonly SettingsStore _settings;
+        private readonly AppUpdater _appUpdater;
+        private readonly UpdateJobQueue _jobs;
+        private readonly ILogger _logger;
+        private readonly bool _webView;
+        private readonly ToolStripMenuItem _restart;
+        private MainWindow? _window;
         private readonly Control _invoker = new();
         private readonly NotifyIcon _icon;
         private readonly ToolStripMenuItem _notifications;
         private readonly Icon _plain;
         private readonly Icon _updates;
 
-        public TrayContext(PackageCatalog catalog, SettingsStore settings, IHostApplicationLifetime lifetime)
+        public TrayContext(PackageCatalog catalog, SettingsStore settings, AppWindow window, AppUpdater appUpdater, UpdateJobQueue jobs,
+            IHostApplicationLifetime lifetime, ILogger logger)
         {
             _catalog = catalog;
             _settings = settings;
+            _appUpdater = appUpdater;
+            _jobs = jobs;
+            _logger = logger;
+            _webView = AppWindow.RuntimeAvailable();
             _invoker.CreateControl();
             _plain = LoadIcon("tray.ico");
             _updates = LoadIcon("tray-updates.ico");
@@ -71,19 +90,40 @@ public sealed class TrayIcon(PackageCatalog catalog, SettingsStore settings, IHo
             };
 
             var menu = new ContextMenuStrip();
-            var open = new ToolStripMenuItem("Open Update Center", null, (_, _) => Browser.Open()) { Font = new Font(menu.Font, FontStyle.Bold) };
+            var open = new ToolStripMenuItem("Open Update Center", null, (_, _) => window.Open()) { Font = new Font(menu.Font, FontStyle.Bold) };
             menu.Items.Add(open);
+            _restart = new ToolStripMenuItem("Restart to update", null, (_, _) => Restart()) { Visible = false };
+            menu.Items.Add(_restart);
             menu.Items.Add(new ToolStripMenuItem("Check for updates", null, (_, _) => _ = CheckAsync()));
             menu.Items.Add(_notifications);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Quit", null, (_, _) => lifetime.StopApplication()));
 
             _icon = new NotifyIcon { Icon = _plain, Text = "Update Center", ContextMenuStrip = menu, Visible = true };
-            _icon.DoubleClick += (_, _) => Browser.Open();
+            if (_webView)
+            {
+                window.Attach(() => Post(ShowWindow));
+            }
+            _icon.MouseClick += (_, e) =>
+            {
+                if (e.Button == MouseButtons.Left && window.UsesWindow)
+                {
+                    window.Open();
+                }
+            };
+            _icon.DoubleClick += (_, _) =>
+            {
+                if (!window.UsesWindow)
+                {
+                    window.Open();
+                }
+            };
 
             catalog.SourceRefreshed += OnRefreshed;
             settings.Changed += OnSettingsChanged;
+            appUpdater.Changed += OnAppUpdateChanged;
             OnRefreshed("");
+            OnAppUpdateChanged(appUpdater.Status);
         }
 
         public void Close() => Post(ExitThread);
@@ -92,6 +132,15 @@ public sealed class TrayIcon(PackageCatalog catalog, SettingsStore settings, IHo
         {
             _catalog.SourceRefreshed -= OnRefreshed;
             _settings.Changed -= OnSettingsChanged;
+            _appUpdater.Changed -= OnAppUpdateChanged;
+            if (_window is not null)
+            {
+                if (_window.Visible)
+                {
+                    _window.SavePlacement();
+                }
+                _window.Dispose();
+            }
             _icon.Visible = false;
             _icon.Dispose();
             _plain.Dispose();
@@ -125,6 +174,39 @@ public sealed class TrayIcon(PackageCatalog catalog, SettingsStore settings, IHo
             });
         }
 
+        private void ShowWindow()
+        {
+            try
+            {
+                if (_window?.Broken == true)
+                {
+                    Browser.Open();
+                    return;
+                }
+                _window ??= new MainWindow(_settings, LoadIcon("app.ico", SystemInformation.IconSize));
+                _window.Bring();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "The window could not open, using the browser");
+                Browser.Open();
+            }
+        }
+
+        private void Restart()
+        {
+            if (_appUpdater.Apply(_jobs.IsBusy, TimeSpan.FromMilliseconds(100)) is { } refusal)
+            {
+                _icon.ShowBalloonTip(5000, "Update Center", refusal, ToolTipIcon.Info);
+            }
+        }
+
+        private void OnAppUpdateChanged(AppUpdateStatus status) => Post(() =>
+        {
+            _restart.Visible = status.State == AppUpdateStates.Ready;
+            _restart.Text = $"Restart to update to {status.Available}";
+        });
+
         private void OnSettingsChanged(AppSettings next) => Post(() => _notifications.Checked = next.Notifications);
 
         private void Post(Action action)
@@ -135,10 +217,12 @@ public sealed class TrayIcon(PackageCatalog catalog, SettingsStore settings, IHo
             }
         }
 
-        private static Icon LoadIcon(string name)
+        private static Icon LoadIcon(string name) => LoadIcon(name, SystemInformation.SmallIconSize);
+
+        private static Icon LoadIcon(string name, Size size)
         {
             var path = Path.Combine(AppContext.BaseDirectory, "Assets", name);
-            return File.Exists(path) ? new Icon(path, SystemInformation.SmallIconSize) : (Icon)SystemIcons.Application.Clone();
+            return File.Exists(path) ? new Icon(path, size) : (Icon)SystemIcons.Application.Clone();
         }
     }
 }

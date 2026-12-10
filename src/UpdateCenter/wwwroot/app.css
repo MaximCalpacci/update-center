@@ -546,6 +546,8 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 
 /* Release notes */
 .version-link { color: var(--muted); font-size: 12px; }
+.app-update-slot:empty { display: none; }
+.app-update-btn { width: 100%; justify-content: center; }
 .release-notes { display: flex; flex-direction: column; gap: 18px; max-height: 60vh; overflow-y: auto; }
 .release h3 { display: flex; align-items: baseline; gap: 10px; font-size: 15px; color: var(--text-strong); }
 .release h4 { margin-top: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }

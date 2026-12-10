@@ -33,21 +33,30 @@ A source whose program isn't installed (for example cargo on a PC without Rust) 
 
 Choices made on the page are saved in `%APPDATA%\UpdateCenter\settings.json`, which survives reinstalls. The Settings view (sidebar, or "Open settings" in Ctrl+K) shows them, along with the background check interval and where the settings and history files are. A settings file that can't be read is renamed to `settings.json.corrupt` and the defaults are used.
 
-## Run
+## Install
+
+1. Download `UpdateCenter-win-Setup.exe` from the [latest release](https://github.com/MaximCalpacci/update-center/releases/latest) and run it. There is no admin prompt, and .NET is included, so nothing else needs to be installed first.
+2. Update Center installs to `%LOCALAPPDATA%\UpdateCenter`, adds Start menu and desktop shortcuts, and starts in the tray at every logon.
+3. It opens in its own window. Closing the window keeps it running in the tray. Tray → Quit stops it.
+4. It updates itself. It downloads a new version from GitHub Releases in the background, at start and at every background check. Then it shows a notification and a "Restart to update" button in the sidebar, the tray menu and Settings → About. A version that is downloaded but not yet restarted into is also used at the next start. Settings → About can turn this off.
+5. To uninstall, use Settings → Apps → Installed apps. Settings and history in `%APPDATA%\UpdateCenter` are kept.
+
+Update Center needs Windows 10 (2004) or later. The window uses the WebView2 runtime, which comes with Windows 11 and current Windows 10. Without it, the page opens in the browser instead.
+
+## Run from source
 
 ```
 start.cmd
 ```
 
-or `dotnet run --project src\UpdateCenter`. The page opens at http://127.0.0.1:5180. Add `-- --no-browser` to the `dotnet run` command to start it without opening a browser tab.
-
-To keep it running without a terminal, run `.\install-autostart.ps1`. It publishes the app to `%LOCALAPPDATA%\UpdateCenter` and registers a scheduled task that starts it hidden at every logon. Run it again after changing the code. `.\install-autostart.ps1 -Uninstall` removes both.
-
-Update Center needs Windows 10 (2004) or later and the .NET 10 Desktop runtime (`Microsoft.WindowsDesktop.App`, part of the .NET 10 SDK and of the "Desktop Runtime" download).
+or `dotnet run --project src\UpdateCenter`. This needs the .NET 10 SDK.
+- Only one copy runs at a time. Starting a second one brings up the window of the copy that is already running.
+- Add `-- --no-browser` to start in the tray only, or `-- --browser` to use the browser instead of the window. The page is also served at http://127.0.0.1:5180.
+- A copy run from source does not update itself.
 
 ## Tray icon and notifications
 
-- A tray icon shows while the app runs, including when the scheduled task starts it hidden. Its tooltip says how many updates are waiting, and the icon gets a red dot when there are any. Double-click opens the page. The menu has Open Update Center, Check for updates, Notifications (on or off) and Quit, which stops the app.
+- A tray icon shows while the app runs, including when it starts hidden at logon. Its tooltip says how many updates are waiting, and the icon gets a red dot when there are any. Clicking it opens the window. The menu has Open Update Center, Check for updates, Notifications (on or off) and Quit, which stops the app.
 - After each background check, a Windows notification lists the updates found since the last one, for example "3 updates available: yt-dlp, Git, Node.js". Each update is announced once, also across restarts. Clicking the notification opens the page. Check now on the page does not notify.
 - Turn notifications off in Settings or in the tray menu. Add `-- --no-tray` to `dotnet run` to start without the tray icon, for example while developing.
 
@@ -144,7 +153,10 @@ The version is `<Version>` in `src/UpdateCenter/UpdateCenter.csproj` and follows
 Claude picks the version for each change and releases it in the same pull request, following the rules in `CLAUDE.md`. To release by hand:
 1. Move the changes into a new `## [x.y.z] - YYYY-MM-DD` section at the top of `CHANGELOG.md`, under `### Added`, `### Changed`, `### Removed` or `### Fixed`.
 2. Set `<Version>` to the same number. A test fails if they differ, or if the newest release has no date.
-3. After the merge, tag the merge commit `vx.y.z` and push the tag. Then run `.\install-autostart.ps1` to install the new version.
+3. After the merge, tag the merge commit `vx.y.z` and push the tag. The Release workflow (`.github/workflows/release.yml`) checks that the tag matches `<Version>`, runs the tests and builds the installer with [Velopack](https://velopack.io). It then publishes a GitHub Release with the notes from `CHANGELOG.md`. Installed copies pick it up at their next check.
+4. The repository must be public. Installed copies read the releases without a GitHub token.
+
+To try an update before publishing it, pack two versions into one folder with `vpk pack`. Then start the installed app with `UPDATECENTER_FEED` set to that folder, and it reads the folder instead of GitHub.
 
 ## Tests
 

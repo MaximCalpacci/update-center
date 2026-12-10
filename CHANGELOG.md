@@ -2,6 +2,20 @@
 
 All notable changes to Update Center. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The app shows these notes in Settings → About, and once after each upgrade.
 
+## [2.0.0] - 2026-12-10
+
+### Added
+- An installer, `UpdateCenter-win-Setup.exe`, on GitHub Releases. It needs no admin rights and no separate .NET install, adds Start menu and desktop shortcuts, and starts Update Center in the tray at every logon.
+- Update Center updates itself. It downloads new versions in the background and then shows "Restart to update" in the sidebar, the tray menu and Settings → About. A downloaded version is also used at the next start. Settings → About can turn this off.
+- Update Center opens in its own window instead of a browser tab. Closing the window keeps it in the tray, and a click on the tray icon brings it back. The window remembers its size and position.
+
+### Changed
+- Starting Update Center while it already runs brings up the open window instead of failing.
+- A single click on the tray icon opens Update Center. It used to take a double-click.
+
+### Removed
+- `install-autostart.ps1`. Install Update Center with `UpdateCenter-win-Setup.exe` instead. To move from a version before 2.0.0, quit it from its tray icon, delete the `UpdateCenter` scheduled task and the `%LOCALAPPDATA%\UpdateCenter` folder, then run the installer.
+
 ## [1.2.0] - 2026-12-09
 
 ### Added

@@ -38,6 +38,7 @@ export function renderSettings(rerender) {
   }
   const context = {
     ...data,
+    reload: () => loadSettings(true).then(rerender).catch(e => toast(e.message, 'error')),
     save: async patch => {
       try { await saveSettings(patch); rerender(); }
       catch (e) { toast(e.message, 'error'); }

@@ -8,17 +8,22 @@ public sealed record AppSettings(
     IReadOnlyList<string>? AutoUpdate = null,
     IReadOnlyList<string>? IgnoredTools = null,
     IReadOnlyList<string>? NotifiedUpdates = null,
-    string? LastSeenVersion = null)
+    string? LastSeenVersion = null,
+    bool AppUpdates = true,
+    WindowPlacement? Window = null)
 {
     public IReadOnlyList<string> AutoUpdate { get; init; } = AutoUpdate ?? [];
     public IReadOnlyList<string> IgnoredTools { get; init; } = IgnoredTools ?? [];
     public IReadOnlyList<string> NotifiedUpdates { get; init; } = NotifiedUpdates ?? [];
 }
 
+public sealed record WindowPlacement(int X, int Y, int Width, int Height, bool Maximized);
+
 public sealed record SettingsPatch(
     bool? Notifications = null,
     IReadOnlyList<string>? AutoUpdate = null,
-    IReadOnlyList<string>? IgnoredTools = null);
+    IReadOnlyList<string>? IgnoredTools = null,
+    bool? AppUpdates = null);
 
 public sealed partial class SettingsStore
 {
@@ -68,6 +73,7 @@ public sealed partial class SettingsStore
         Update(s => s with
         {
             Notifications = patch.Notifications ?? s.Notifications,
+            AppUpdates = patch.AppUpdates ?? s.AppUpdates,
             AutoUpdate = patch.AutoUpdate is null ? s.AutoUpdate : Distinct(patch.AutoUpdate),
             IgnoredTools = patch.IgnoredTools is null ? s.IgnoredTools : patch.IgnoredTools.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
         });
