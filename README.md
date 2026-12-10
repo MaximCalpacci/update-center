@@ -153,8 +153,15 @@ The version is `<Version>` in `src/UpdateCenter/UpdateCenter.csproj` and follows
 Claude picks the version for each change and releases it in the same pull request, following the rules in `CLAUDE.md`. To release by hand:
 1. Move the changes into a new `## [x.y.z] - YYYY-MM-DD` section at the top of `CHANGELOG.md`, under `### Added`, `### Changed`, `### Removed` or `### Fixed`.
 2. Set `<Version>` to the same number. A test fails if they differ, or if the newest release has no date.
-3. After the merge, tag the merge commit `vx.y.z` and push the tag. The Release workflow (`.github/workflows/release.yml`) checks that the tag matches `<Version>`, runs the tests and builds the installer with [Velopack](https://velopack.io). It then publishes a GitHub Release with the notes from `CHANGELOG.md`. Installed copies pick it up at their next check.
-4. The repository must be public. Installed copies read the releases without a GitHub token.
+3. After the merge, tag the merge commit `vx.y.z` and push the tag.
+4. Development happens in the private repository `update-center-internal`. The tag runs `.github/workflows/publish-public.yml` there, which rewrites the history with `publish-public/publish.sh` and pushes it to the public repository `update-center`:
+   - It drops the paths in `publish-public/internal-paths.txt`, masks personal details with `publish-public/replacements.txt`, and changes commit emails with `publish-public/mailmap`.
+   - It refuses to publish if anything still matches `publish-public/forbidden.txt`.
+   - It pushes without force, so a rewrite that differs from the published history fails instead of replacing it. Changing a rule rewrites old commits, so the first push after it has to be forced by hand.
+   - It needs the secret `PUBLIC_REPO_TOKEN`: a fine-grained token with Contents read and write on `update-center` only.
+5. In the public repository, the tag runs the Release workflow (`.github/workflows/release.yml`). It checks that the tag matches `<Version>`, runs the tests and builds the installer with [Velopack](https://velopack.io). It then publishes a GitHub Release with the notes from `CHANGELOG.md`. Installed copies read that repository without a GitHub token and pick it up at their next check.
+
+To check the rewrite before tagging, run `FILTER_REPO=<path to git-filter-repo> bash publish-public/publish.sh . <empty folder>` and read the result.
 
 To try an update before publishing it, pack two versions into one folder with `vpk pack`. Then start the installed app with `UPDATECENTER_FEED` set to that folder, and it reads the folder instead of GitHub.
 

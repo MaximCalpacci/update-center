@@ -15,4 +15,4 @@ You choose the version for every change, so the owner never has to. Do it in the
 6. Put the version in the PR description, with a one-line reason for the bump.
 7. If `main` moves to the same or a higher version before the merge, rebase and take the next number.
 
-After the owner says a PR is merged, tag the merge commit on `main` as `vx.y.z` and push the tag.
+After the owner says a PR is merged, tag the merge commit on `main` as `vx.y.z` and push the tag. The tag publishes the masked history to the public repository and builds the release there (README → Versions and release notes). Keep personal details out of new test samples: use `me` for the Windows user name.
