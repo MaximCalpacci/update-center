@@ -60,6 +60,7 @@ public static class AppUpdateStates
     public const string Idle = "idle";
     public const string Checking = "checking";
     public const string Ready = "ready";
+    public const string Restarting = "restarting";
     public const string Failed = "failed";
 }
 
@@ -75,7 +76,10 @@ public sealed class AppUpdater(
     public static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(30);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private AppUpdateStatus _status = new(client.IsInstalled ? AppUpdateStates.Idle : AppUpdateStates.Unavailable, ReleaseNotes.AppVersion);
+    private AppUpdateStatus _status = new(
+        !client.IsInstalled ? AppUpdateStates.Unavailable : settings.Current.AppUpdates ? AppUpdateStates.Idle : AppUpdateStates.Off,
+        ReleaseNotes.AppVersion);
+    private int _applying;
 
     public AppUpdateStatus Status => _status;
 
@@ -87,7 +91,7 @@ public sealed class AppUpdater(
         {
             return _status;
         }
-        if (_status.State == AppUpdateStates.Ready || !await _gate.WaitAsync(0, ct))
+        if (_status.State is AppUpdateStates.Ready or AppUpdateStates.Restarting || !await _gate.WaitAsync(0, ct))
         {
             return _status;
         }
@@ -113,12 +117,20 @@ public sealed class AppUpdater(
         }
         finally
         {
+            if (_status.State == AppUpdateStates.Checking)
+            {
+                Set(_status with { State = AppUpdateStates.Idle });
+            }
             _gate.Release();
         }
     }
 
     public string? Apply(bool jobsRunning, TimeSpan delay = default)
     {
+        if (_status.State == AppUpdateStates.Restarting)
+        {
+            return "Update Center is already restarting.";
+        }
         if (_status.State != AppUpdateStates.Ready)
         {
             return "No downloaded update is waiting.";
@@ -127,6 +139,11 @@ public sealed class AppUpdater(
         {
             return "Wait for the running jobs to finish, then restart to update.";
         }
+        if (Interlocked.Exchange(ref _applying, 1) == 1)
+        {
+            return "Update Center is already restarting.";
+        }
+        Set(_status with { State = AppUpdateStates.Restarting });
         if (delay <= TimeSpan.Zero)
         {
             client.ApplyAndRestart();

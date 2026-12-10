@@ -11,6 +11,7 @@ All notable changes to Update Center. The format follows [Keep a Changelog](http
 
 ### Changed
 - Starting Update Center while it already runs brings up the open window instead of failing.
+- A single click on the tray icon opens Update Center. It used to take a double-click.
 
 ### Removed
 - `install-autostart.ps1` no longer installs Update Center. It now only removes the old scheduled-task install, so the installer can replace it.

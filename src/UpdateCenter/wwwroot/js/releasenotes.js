@@ -66,7 +66,7 @@ addSettingsSection(110, ({ about, settings, save, reload }) => {
         h('p', { class: 'muted small', text: appUpdateText(status) })),
       status.state === 'ready'
         ? button(`Restart to update to ${status.available}`, { iconName: 'update', kind: 'btn-primary', onClick: restartToUpdate })
-        : installed && status.state !== 'off'
+        : installed && status.state !== 'off' && status.state !== 'restarting'
           ? button('Check now', { iconName: 'refresh', disabled: status.state === 'checking', onClick: async () => { await checkAppUpdate(); reload(); } })
           : null,
       button('Release notes', { iconName: 'info', onClick: showReleaseNotes })),

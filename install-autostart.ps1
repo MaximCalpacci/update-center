@@ -7,7 +7,7 @@ if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
     Stop-ScheduledTask -TaskName $task
     Unregister-ScheduledTask -TaskName $task -Confirm:$false
 }
-Get-Process UpdateCenter -ErrorAction SilentlyContinue | Where-Object Path -like "$dest\*" | Stop-Process -Force
+Get-Process UpdateCenter -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$dest\*" -and $_.Path -notlike "$dest\current\*" } | Stop-Process -Force
 
 # A Velopack install keeps Update.exe in this folder: leave that one alone.
 if ((Test-Path $dest) -and -not (Test-Path (Join-Path $dest 'Update.exe'))) {

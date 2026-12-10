@@ -178,6 +178,11 @@ public sealed class TrayIcon(
         {
             try
             {
+                if (_window?.Broken == true)
+                {
+                    Browser.Open();
+                    return;
+                }
                 _window ??= new MainWindow(_settings, LoadIcon("app.ico", SystemInformation.IconSize));
                 _window.Bring();
             }
@@ -190,7 +195,7 @@ public sealed class TrayIcon(
 
         private void Restart()
         {
-            if (_appUpdater.Apply(_jobs.IsBusy) is { } refusal)
+            if (_appUpdater.Apply(_jobs.IsBusy, TimeSpan.FromMilliseconds(100)) is { } refusal)
             {
                 _icon.ShowBalloonTip(5000, "Update Center", refusal, ToolTipIcon.Info);
             }

@@ -7,6 +7,7 @@ const string Url = Browser.Url;
 const string GuardHeader = "X-UpdateCenter";
 
 Velopack.VelopackApp.Build()
+    .SetAutoApplyOnStartup(new SettingsStore().Current.AppUpdates)
     .OnAfterInstallFastCallback(_ => Autostart.Register())
     .OnAfterUpdateFastCallback(_ => Autostart.Register())
     .OnBeforeUninstallFastCallback(_ => Autostart.Remove())
@@ -474,7 +475,7 @@ app.MapPost("/api/settings", (SettingsPatch patch, SettingsStore settings, AppUp
 
 app.MapGet("/api/app-update", (AppUpdater appUpdater) => appUpdater.Status);
 
-app.MapPost("/api/app-update/check", (AppUpdater appUpdater, CancellationToken ct) => appUpdater.CheckAsync(ct));
+app.MapPost("/api/app-update/check", (AppUpdater appUpdater, IHostApplicationLifetime lifetime) => appUpdater.CheckAsync(lifetime.ApplicationStopping));
 
 app.MapPost("/api/app-update/apply", (AppUpdater appUpdater, UpdateJobQueue queue) =>
     appUpdater.Apply(queue.IsBusy, TimeSpan.FromMilliseconds(500)) is { } refusal
@@ -526,7 +527,17 @@ app.Lifetime.ApplicationStarted.Register(() =>
     }
 });
 
-app.Run();
+try
+{
+    app.Run();
+}
+catch (IOException ex) when (ex.InnerException is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.AddressAlreadyInUse })
+{
+    // A WinExe has no console, so without this a taken port ends the app with no trace.
+    System.Windows.Forms.MessageBox.Show(
+        $"Update Center could not start because {Url} is already in use. An Update Center older than 2.0.0 may still be running: run install-autostart.ps1 to remove it, then start Update Center again.",
+        "Update Center", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+}
 
 static (IPackageSource? Source, PackageInfo? Package) Lookup(PackageCatalog catalog, string source, string id)
 {

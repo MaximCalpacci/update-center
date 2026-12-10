@@ -109,6 +109,38 @@ public sealed class AppUpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task A_cancelled_check_does_not_stay_checking()
+    {
+        using var cancel = new CancellationTokenSource();
+        var updater = Updater(new FakeClient { OnDownload = () => cancel.Cancel(), Error = new OperationCanceledException() });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => updater.CheckAsync(cancel.Token));
+
+        Assert.Equal(AppUpdateStates.Idle, updater.Status.State);
+    }
+
+    [Fact]
+    public async Task Restart_is_applied_once()
+    {
+        var client = new FakeClient { Next = "2.0.1" };
+        var updater = Updater(client);
+        await updater.CheckAsync(CancellationToken.None);
+
+        Assert.Null(updater.Apply(jobsRunning: false));
+        Assert.NotNull(updater.Apply(jobsRunning: false));
+        Assert.Equal(1, client.Applied);
+        Assert.Equal(AppUpdateStates.Restarting, updater.Status.State);
+    }
+
+    [Fact]
+    public void Updates_turned_off_show_as_off_before_the_first_check()
+    {
+        _settings.Apply(new SettingsPatch(AppUpdates: false));
+
+        Assert.Equal(AppUpdateStates.Off, Updater(new FakeClient()).Status.State);
+    }
+
+    [Fact]
     public void Settings_saved_before_app_updates_existed_still_load_with_updates_on()
     {
         var path = Path.Combine(_folder, "old", "settings.json");
@@ -144,12 +176,14 @@ public sealed class AppUpdateTests : IDisposable
         public bool IsInstalled { get; init; } = true;
         public string? Next { get; init; }
         public Exception? Error { get; init; }
+        public Action? OnDownload { get; init; }
         public int Checks { get; private set; }
         public int Applied { get; private set; }
 
         public Task<string?> DownloadNewestAsync(CancellationToken ct)
         {
             Checks++;
+            OnDownload?.Invoke();
             return Error is null ? Task.FromResult(Next) : Task.FromException<string?>(Error);
         }
 

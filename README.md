@@ -60,7 +60,7 @@ or `dotnet run --project src\UpdateCenter`. This needs the .NET 10 SDK.
 
 ## Tray icon and notifications
 
-- A tray icon shows while the app runs, including when the scheduled task starts it hidden. Its tooltip says how many updates are waiting, and the icon gets a red dot when there are any. Clicking it opens the window. The menu has Open Update Center, Check for updates, Notifications (on or off) and Quit, which stops the app.
+- A tray icon shows while the app runs, including when it starts hidden at logon. Its tooltip says how many updates are waiting, and the icon gets a red dot when there are any. Clicking it opens the window. The menu has Open Update Center, Check for updates, Notifications (on or off) and Quit, which stops the app.
 - After each background check, a Windows notification lists the updates found since the last one, for example "3 updates available: yt-dlp, Git, Node.js". Each update is announced once, also across restarts. Clicking the notification opens the page. Check now on the page does not notify.
 - Turn notifications off in Settings or in the tray menu. Add `-- --no-tray` to `dotnet run` to start without the tray icon, for example while developing.
 

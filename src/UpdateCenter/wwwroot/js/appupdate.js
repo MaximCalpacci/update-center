@@ -5,7 +5,8 @@ let slot = null;
 export function appUpdateText(status) {
   switch (status.state) {
     case 'unavailable': return 'This copy was not installed with Setup.exe, so it does not update itself.';
-    case 'off': return 'Update Center does not update itself. Turn it on to get new versions automatically.';
+    case 'off': return 'Update Center does not download new versions. A version downloaded before you turned this off waits until you turn it on again.';
+    case 'restarting': return 'Restarting to finish the update…';
     case 'checking': return 'Checking for a new version…';
     case 'ready': return `Version ${status.available} is downloaded. Restart Update Center to finish, or it finishes at the next start.`;
     case 'failed': return `The last check failed: ${status.error}`;

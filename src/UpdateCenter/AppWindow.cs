@@ -63,6 +63,8 @@ internal sealed class MainWindow : Form
         Load += async (_, _) => await InitAsync();
     }
 
+    public bool Broken { get; private set; }
+
     public void Bring()
     {
         if (!Visible)
@@ -100,6 +102,20 @@ internal sealed class MainWindow : Form
     }
 
     private async Task InitAsync()
+    {
+        try
+        {
+            await StartWebViewAsync();
+        }
+        catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or COMException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Broken = true;
+            Hide();
+            Browser.Open();
+        }
+    }
+
+    private async Task StartWebViewAsync()
     {
         var environment = await CoreWebView2Environment.CreateAsync(null, DataFolder);
         await _view.EnsureCoreWebView2Async(environment);
