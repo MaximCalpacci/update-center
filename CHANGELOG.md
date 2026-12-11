@@ -2,6 +2,11 @@
 
 All notable changes to Update Center. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The app shows these notes in Settings → About, and once after each upgrade.
 
+## [2.1.1] - 2026-12-11
+
+### Fixed
+- The switches in Settings line up with each other, and their labels no longer wrap.
+
 ## [2.1.0] - 2026-12-10
 
 ### Added
