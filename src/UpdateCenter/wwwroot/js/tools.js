@@ -16,15 +16,19 @@ export function initTools({ enqueue }) {
 
 export function loadTools(force = false) {
   if (tools && health && !force) return Promise.resolve();
-  loading ??= Promise.all([api('/api/tools'), api('/api/path-health')])
+  if (loading && !force) return loading;
+  // A forced load waits for one in flight and then asks again: that one may have scanned PATH before a file moved.
+  const load = (loading ?? Promise.resolve()).catch(() => {})
+    .then(() => Promise.all([api('/api/tools'), api('/api/path-health')]))
     .then(([t, p]) => {
       tools = t;
       health = p;
       preselect();
       lookUpPending();
     })
-    .finally(() => { loading = null; });
-  return loading;
+    .finally(() => { if (loading === load) loading = null; });
+  loading = load;
+  return load;
 }
 
 export function renderTools(onChange) {
@@ -123,8 +127,11 @@ function ignoredList() {
 
 // Only plain dotted numbers compare; anything else (a commit hash, "1.2-beta") gives no warning.
 function compareVersions(a, b) {
-  const parse = v => /^\d+(\.\d+)*$/.test(v ?? '') ? v.split('.').map(Number) : null;
-  const left = parse(a?.trim()), right = parse(b?.trim());
+  const parse = v => {
+    const text = (v ?? '').trim().replace(/\s*,\s*/g, '.').split(' ')[0];
+    return /^\d+(\.\d+)*$/.test(text) ? text.split('.').map(Number) : null;
+  };
+  const left = parse(a), right = parse(b);
   if (!left || !right) return null;
   for (let i = 0; i < Math.max(left.length, right.length); i++) {
     const diff = (left[i] ?? 0) - (right[i] ?? 0);
@@ -147,7 +154,8 @@ async function installMatch(entry) {
       older ? h('div', { class: 'callout warn' }, icon('alert'),
         h('span', { text: `winget has ${match.version}, older than the ${tool.productVersion} at ${tool.path}. If that copy updates itself, keep it and choose Ignore instead.` })) : null,
       h('p', {}, 'This runs ', h('code', { text: `winget install --id ${match.id} --exact` }), '.'),
-      switchControl(`Then move ${tool.path} to the Recycle Bin`, replace, on => { replace = on; }),
+      h('div', { class: 'path-box' }, h('code', { class: 'mono', text: tool.path })),
+      switchControl('Then move this copy to the Recycle Bin', replace, on => { replace = on; }),
       h('p', { class: 'muted', text: 'The old copy is moved only if the install succeeds, and you can restore it from the Recycle Bin. Otherwise both copies stay on PATH and whichever folder comes first wins.' })),
     confirmText: 'Install',
   });
