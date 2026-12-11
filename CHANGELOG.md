@@ -2,6 +2,17 @@
 
 All notable changes to Update Center. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The app shows these notes in Settings → About, and once after each upgrade.
 
+## [2.2.0] - 2026-12-11
+
+### Added
+- Installing a tool with winget from the Tools page can move the old copy to the Recycle Bin once the install succeeds, so you no longer have to do it by hand.
+
+### Changed
+- The Tools page warns with "winget is older" when winget offers an older version than the copy you already have, such as a tool that updates itself.
+
+### Fixed
+- After you install a tool with winget, the Tools page shows it as installed right away instead of hours later.
+
 ## [2.1.1] - 2026-12-11
 
 ### Fixed
