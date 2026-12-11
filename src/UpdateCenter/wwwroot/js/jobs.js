@@ -31,20 +31,22 @@ export async function enqueue(path, body, title, packagesFor = () => []) {
     const list = data.jobs ?? [{ id: data.jobId, source: body.source }];
     if (list.length === 0) {
       toast('Nothing to update', 'info');
-      return;
+      return [];
     }
     if (!jobs.running) finished.clear();
-    list.forEach((job, i) => {
+    const outcomes = list.map((job, i) => new Promise(resolve => {
       const packages = new Set(packagesFor(job.source));
       for (const key of packages) finished.delete(key);
-      queue.push({ id: job.id, title: list.length > 1 ? `${title} (${i + 1}/${list.length})` : title, packages });
-    });
+      queue.push({ id: job.id, title: list.length > 1 ? `${title} (${i + 1}/${list.length})` : title, packages, resolve });
+    }));
     setOpen(true);
     if (!current) drain();
     else changed();
+    return Promise.all(outcomes);
   } catch (e) {
     toast(e.message, 'error');
     log(`error: ${e.message}`, 'err');
+    return [];
   }
 }
 
@@ -59,6 +61,7 @@ async function drain() {
       : done.hint ? `${current.title}: ${done.hint}`
       : `${current.title}: failed (exit code ${done.exitCode})`,
       done.state === 'succeeded' ? 'success' : 'error');
+    current.resolve(done);
   }
   current = null;
   changed();

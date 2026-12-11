@@ -1,7 +1,7 @@
 import { api, h, button, toast, shortPath, formatBytes, dateTime } from './lib.js';
 import { icon } from './icons.js';
 import { openDialog, confirmDialog } from './dialogs.js';
-import { saveSettings, loadSettings, currentSettings } from './settings.js';
+import { saveSettings, loadSettings, currentSettings, switchControl } from './settings.js';
 
 let tools = null;
 let health = null;
@@ -16,15 +16,19 @@ export function initTools({ enqueue }) {
 
 export function loadTools(force = false) {
   if (tools && health && !force) return Promise.resolve();
-  loading ??= Promise.all([api('/api/tools'), api('/api/path-health')])
+  if (loading && !force) return loading;
+  // A forced load waits for one in flight and then asks again: that one may have scanned PATH before a file moved.
+  const load = (loading ?? Promise.resolve()).catch(() => {})
+    .then(() => Promise.all([api('/api/tools'), api('/api/path-health')]))
     .then(([t, p]) => {
       tools = t;
       health = p;
       preselect();
       lookUpPending();
     })
-    .finally(() => { loading = null; });
-  return loading;
+    .finally(() => { if (loading === load) loading = null; });
+  loading = load;
+  return load;
 }
 
 export function renderTools(onChange) {
@@ -93,7 +97,10 @@ function toolRow(entry) {
       tool.sizeBytes ? h('div', { class: 'muted small', text: formatBytes(tool.sizeBytes) }) : null),
     h('td', {}, wingetCell),
     h('td', { class: 'col-actions' }, h('div', { class: 'row-actions' },
-      match && !match.installed ? button('Install with winget', { iconName: 'update', kind: 'btn-primary', small: true, onClick: () => installMatch(entry) }) : null,
+      match && !match.installed && wingetIsOlder(entry)
+        ? h('span', { class: 'pill warn xs', title: `winget has ${match.version}, older than the ${tool.productVersion} here. Installing it would put an older copy on PATH.` }, icon('alert'), 'winget is older')
+        : null,
+      match && !match.installed ? button('Install with winget', { iconName: 'update', kind: wingetIsOlder(entry) ? '' : 'btn-primary', small: true, onClick: () => installMatch(entry) }) : null,
       match?.installed ? button('Move old copy to Recycle Bin', { iconName: 'trash', small: true, onClick: () => recycle(entry) }) : null,
       button('Ignore', { kind: 'btn-ghost', small: true, title: `Stop listing ${tool.name}`, onClick: () => ignore(tool.name) }))));
 }
@@ -118,15 +125,43 @@ function ignoredList() {
       button('Show again', { kind: 'btn-ghost push', small: true, onClick: () => unignore(name) })))));
 }
 
+// Only plain dotted numbers compare; anything else (a commit hash, "1.2-beta") gives no warning.
+function compareVersions(a, b) {
+  const parse = v => {
+    const text = (v ?? '').trim().replace(/\s*,\s*/g, '.').split(' ')[0];
+    return /^\d+(\.\d+)*$/.test(text) ? text.split('.').map(Number) : null;
+  };
+  const left = parse(a), right = parse(b);
+  if (!left || !right) return null;
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const diff = (left[i] ?? 0) - (right[i] ?? 0);
+    if (diff) return Math.sign(diff);
+  }
+  return 0;
+}
+
+function wingetIsOlder({ tool, match }) {
+  return compareVersions(match?.version, tool.productVersion) === -1;
+}
+
 async function installMatch(entry) {
+  const { tool, match } = entry;
+  const older = wingetIsOlder(entry);
+  let replace = !older;
   const ok = await confirmDialog({
-    title: `Install ${entry.match.name} with winget?`,
+    title: `Install ${match.name} with winget?`,
     body: h('div', { class: 'stack' },
-      h('p', {}, 'This runs ', h('code', { text: `winget install --id ${entry.match.id} --exact` }), '.'),
-      h('p', { class: 'muted', text: `The copy at ${entry.tool.path} stays until you move it to the Recycle Bin. Until then, whichever folder comes first on PATH wins.` })),
+      older ? h('div', { class: 'callout warn' }, icon('alert'),
+        h('span', { text: `winget has ${match.version}, older than the ${tool.productVersion} at ${tool.path}. If that copy updates itself, keep it and choose Ignore instead.` })) : null,
+      h('p', {}, 'This runs ', h('code', { text: `winget install --id ${match.id} --exact` }), '.'),
+      h('div', { class: 'path-box' }, h('code', { class: 'mono', text: tool.path })),
+      switchControl('Then move this copy to the Recycle Bin', replace, on => { replace = on; }),
+      h('p', { class: 'muted', text: 'The old copy is moved only if the install succeeds, and you can restore it from the Recycle Bin. Otherwise both copies stay on PATH and whichever folder comes first wins.' })),
     confirmText: 'Install',
   });
-  if (ok) enqueueJob('/api/install', { source: 'winget', id: entry.match.id }, `Install ${entry.match.name}`);
+  if (!ok) return;
+  const [done] = await enqueueJob('/api/install', { source: 'winget', id: match.id }, `Install ${match.name}`) ?? [];
+  if (replace && done?.state === 'succeeded') await recycleNow(entry);
 }
 
 async function recycle(entry) {
@@ -138,7 +173,10 @@ async function recycle(entry) {
     confirmText: 'Move to Recycle Bin',
     danger: true,
   });
-  if (!ok) return;
+  if (ok) await recycleNow(entry);
+}
+
+async function recycleNow(entry) {
   try {
     await api('/api/tools/recycle', { path: entry.tool.path });
     toast(`${entry.tool.name} moved to the Recycle Bin`, 'success');

@@ -47,20 +47,24 @@ public sealed class ToolScanner(PackageCatalog catalog, SettingsStore settings, 
 
     public WingetMatch? CachedLookup(string name) =>
         _lookups.TryGetValue(LookupKey(name), out var entry) && entry.Lookup.IsCompletedSuccessfully && DateTimeOffset.Now - entry.At < LookupLifetime
-            ? entry.Lookup.Result
+            ? WithInstalled(entry.Lookup.Result)
             : null;
 
     public bool IsLookedUp(string name) =>
         _lookups.TryGetValue(LookupKey(name), out var entry) && entry.Lookup.IsCompletedSuccessfully && DateTimeOffset.Now - entry.At < LookupLifetime;
 
-    public Task<WingetMatch?> LookupAsync(string name)
+    public async Task<WingetMatch?> LookupAsync(string name)
     {
         var key = LookupKey(name);
         var entry = _lookups.AddOrUpdate(key,
             _ => (DateTimeOffset.Now, RunLookupAsync(key)),
             (_, old) => old.Lookup.IsFaulted || DateTimeOffset.Now - old.At >= LookupLifetime ? (DateTimeOffset.Now, RunLookupAsync(key)) : old);
-        return entry.Lookup;
+        return WithInstalled(await entry.Lookup);
     }
+
+    // The search result is kept for hours, but an install from the Tools page must show up right away.
+    private WingetMatch? WithInstalled(WingetMatch? match) =>
+        match is null ? null : match with { Installed = catalog.FindPackage("winget", match.Id) is not null };
 
     // Exe-style names only; anything else could not be a winget command anyway.
     public static string LookupKey(string fileName) => System.IO.Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant();
@@ -80,7 +84,7 @@ public sealed class ToolScanner(PackageCatalog catalog, SettingsStore settings, 
                     ["search", "--name", command, "--source", "winget", "--accept-source-agreements", "--disable-interactivity"]), timeout.Token);
                 match = ParseSearch(byName.Output, command, byCommand: false);
             }
-            return match is null ? null : match with { Installed = catalog.FindPackage("winget", match.Id) is not null };
+            return match;
         }
         catch (Exception ex) when (ex is OperationCanceledException or System.ComponentModel.Win32Exception)
         {
