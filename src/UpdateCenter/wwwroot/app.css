@@ -514,7 +514,7 @@ body:has(.console.open) .shell { height: calc(100vh - 280px); }
 .settings-card h2 { font-size: 15px; display: flex; align-items: center; gap: 8px; }
 .settings-card > p { color: var(--muted); font-size: 13px; }
 .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.settings-row > .switch { flex: none; width: 190px; }
+.settings-row > .switch { flex: none; min-width: 190px; white-space: nowrap; }
 .key-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .key-list li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 13px; }
 .pending-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
