@@ -71,6 +71,17 @@ public class ParserTests
     }
 
     [Fact]
+    public void Winget_runs_again_as_administrator_when_the_msix_installer_needs_it()
+    {
+        // Exit code winget returned upgrading Windows Subsystem for Linux (Microsoft.WSL) without administrator rights.
+        IPackageSource source = new WingetSource();
+
+        Assert.True(source.NeedsAdministrator(-2147009240));
+        Assert.False(source.NeedsAdministrator(-1978335189));
+        Assert.False(((IPackageSource)new NpmSource(new HttpClient())).NeedsAdministrator(-2147009240));
+    }
+
+    [Fact]
     public void Winget_upgrade_table_skips_the_summary_line()
     {
         var packages = WingetSource.ParseList(Sample("winget-upgrade.txt"), new HashSet<string>());

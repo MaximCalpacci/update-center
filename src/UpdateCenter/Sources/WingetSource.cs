@@ -13,7 +13,12 @@ public sealed partial class WingetSource(string wingetSource = "winget") : IPack
     // can replace this install, such as a machine-wide installer for an app installed for one user.
     internal const int UpdateNotApplicable = unchecked((int)0x8A15002B);
 
+    // The MSIX installer refuses without administrator rights, such as for a package provisioned for every user (WSL).
+    internal const int MsixNeedsAdministrator = unchecked((int)0x80073D28);
+
     public string Name => wingetSource;
+
+    public bool NeedsAdministrator(int exitCode) => exitCode == MsixNeedsAdministrator;
 
     public string? ExplainFailure(int exitCode) => exitCode == UpdateNotApplicable
         ? "Nothing changed: winget has a newer version, but no installer that fits how this app is installed here. If the app updates itself, pin it to stop seeing this update."
