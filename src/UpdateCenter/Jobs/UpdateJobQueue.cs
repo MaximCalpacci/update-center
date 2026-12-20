@@ -84,6 +84,7 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, HistoryStore history,
         {
             job.MarkRunning();
             var exitCode = 0;
+            var source = catalog.FindSource(job.Source);
             try
             {
                 foreach (var command in job.Request.Commands)
@@ -91,6 +92,11 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, HistoryStore history,
                     job.Append($"> {command}");
                     var code = await ProcessRunner.StreamAsync(command, job.Append, stoppingToken);
                     job.Append($"exit code {code}");
+                    if (code != 0 && !command.Elevated && source?.NeedsAdministrator(code) == true)
+                    {
+                        job.Append("This needs administrator rights, so it runs again as administrator.");
+                        code = await ProcessRunner.StreamAsync(command with { Elevated = true }, job.Append, stoppingToken);
+                    }
                     exitCode = exitCode == 0 ? code : exitCode;
                 }
             }
@@ -100,7 +106,7 @@ public sealed class UpdateJobQueue(PackageCatalog catalog, HistoryStore history,
                 job.Append($"error: {ex.Message}");
                 exitCode = -1;
             }
-            var hint = exitCode == 0 ? null : catalog.FindSource(job.Source)?.ExplainFailure(exitCode);
+            var hint = exitCode == 0 ? null : source?.ExplainFailure(exitCode);
             if (hint is not null)
             {
                 job.Append(hint);

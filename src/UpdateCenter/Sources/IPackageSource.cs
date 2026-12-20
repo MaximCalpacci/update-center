@@ -19,6 +19,9 @@ public interface IPackageSource
 
     // A sentence for the user when a failed command's exit code has a known cause, otherwise null.
     string? ExplainFailure(int exitCode) => null;
+
+    // True when a failed command's exit code means it needs administrator rights, so the job runs it again elevated.
+    bool NeedsAdministrator(int exitCode) => false;
 }
 
 public sealed record SearchHit(string Source, string Id, string Name, string? Version, string? Description);
